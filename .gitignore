@@ -1,0 +1,5 @@
+# Blender's automatic backups
+*.blend[0-9]*
+
+# rebuilt by webgl/export_glb.py, and already packed into index.html
+*.glb

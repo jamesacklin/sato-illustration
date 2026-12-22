@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Sato backend</title>
+<!-- Source for ../index.html. export_glb.py fills in the fonts and the model. -->
+<style>
+@font-face { font-family: "Inter Display"; font-weight: 700; src: url(data:font/woff2;base64,{{font:title}}) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url(data:font/woff2;base64,{{font:text}}) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url(data:font/woff2;base64,{{font:strong}}) format("woff2"); }
+:root { color-scheme: light; --ink: #111; --quiet: #5c5c5c; --edge: clamp(20px, 3vw, 48px); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #fff; color: var(--ink); font: 400 16px/1.45 Inter, sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.page { position: fixed; pointer-events: none; transition: opacity .35s, visibility .35s; }
+#intro { left: var(--edge); top: var(--edge); }
+#legend { left: var(--edge); bottom: var(--edge); }
+#source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
+#hud { left: 50%; bottom: 20px; transform: translateX(-50%); background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; padding: 9px 16px; font-size: 14px; white-space: nowrap; }
+body:not(.flying) #hud, body.flying #intro, body.flying #legend, body.flying #source, body.bare #hud { opacity: 0; visibility: hidden; }
+h1 { font: 700 clamp(34px, 4.4vw, 68px)/1.05 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
+#intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
+button { pointer-events: auto; font: 600 16px/1 Inter, sans-serif; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); border-radius: 8px; padding: 13px 20px; cursor: pointer; }
+button:hover { background: #fff; color: var(--ink); }
+button:focus-visible { outline: 3px solid #f8733f; outline-offset: 3px; }
+h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+ul { list-style: none; padding: 0; }
+#legend li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.75; }
+#legend svg { width: 17px; height: 19px; flex: none; }
+#hud ul { display: flex; gap: 18px; }
+#hud b { font-weight: 600; }
+#message { inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; }
+#message:empty, .failed #fly, .failed #legend { display: none; }
+@media (max-width: 760px) { #source { display: none; } #hud { white-space: normal; width: calc(100% - 24px); } #hud ul { flex-wrap: wrap; gap: 2px 16px; } }
+@media (min-width: 761px) and (max-aspect-ratio: 8/5) { #legend ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
+@media (max-width: 1200px) and (max-aspect-ratio: 8/5) { #source { display: none; } }
+@media (max-height: 620px) { #legend, #source { display: none; } }
+@media (prefers-reduced-motion: reduce) { .page { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D model of the Sato backend. Fly with W, A, S and D, and look with the mouse or arrow keys."></canvas>
+<header id="intro" class="page">
+  <h1>The Sato backend</h1>
+  <p>How its nodes, agents and outside services connect</p>
+  <button id="fly" type="button" disabled>Fly around it</button>
+</header>
+<section id="legend" class="page">
+  <h2>Color key</h2>
+  <ul id="key"></ul>
+</section>
+<p id="source" class="page">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
+<div id="hud" class="page">
+  <ul>
+    <li><b>WASD</b> fly</li><li><b>Mouse</b> look</li><li><b>E</b> up, <b>Q</b> down</li><li><b>Shift</b> faster</li>
+    <li><b>Scroll</b> speed <span id="speed"></span></li><li><b>R</b> overview</li><li><b>H</b> hide this</li>
+  </ul>
+</div>
+<p id="message" class="page" role="status">Loading the model</p>
+<script type="application/octet-stream" id="glb">{{glb}}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("view");
+const LEGEND = [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon log", "Posts, queues and the session log"],
+  ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]];
+
+// ---------------------------------------------------------------- vectors and matrices (column major)
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t);
+function mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  return o;
+}
+const viewMatrix = (r, u, f, p) => new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, p), -dot(u, p), dot(f, p), 1]);
+
+// ---------------------------------------------------------------- read the .glb
+async function unpack() {
+  const text = $("glb").textContent, bin = atob(text), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  $("glb").remove();
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+}
+
+function readGlb(buf) {
+  const dv = new DataView(buf), jsonLen = dv.getUint32(12, true);
+  const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen))), base = 28 + jsonLen;
+  const TYPES = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, SIZE = { SCALAR: 1, VEC3: 3 };
+  const read = i => {
+    const a = doc.accessors[i], v = doc.bufferViews[a.bufferView], T = TYPES[a.componentType];
+    const at = base + (v.byteOffset || 0) + (a.byteOffset || 0), n = a.count * SIZE[a.type];
+    return at % T.BYTES_PER_ELEMENT ? new T(buf.slice(at, at + n * T.BYTES_PER_ELEMENT)) : new T(buf, at, n);
+  };
+  const tones = doc.materials.map(m => { const t = m.extras.tones.split(" "); return t.length === 3 ? t : [t[0], t[0], t[0]]; });
+  const isFlat = doc.materials.map(m => !m.extras.tones.includes(" "));
+  const names = Object.fromEntries(doc.materials.map((m, i) => [m.name, i]));
+  const solid = { pos: [], nrm: [], mat: [], idx: [] }, ink = { pos: [], nrm: [], mat: [], idx: [] };
+  const edges = [], boxes = [];
+
+  for (const node of doc.nodes) {
+    if (node.mesh === undefined) continue;
+    const t = node.translation || [0, 0, 0], q = node.rotation || [0, 0, 0, 1], s = node.scale || [1, 1, 1];
+    const turn = v => { const c = cross(q, v), d = cross(q, [c[0] + q[3] * v[0], c[1] + q[3] * v[1], c[2] + q[3] * v[2]]); return madd(v, d, 2); };
+    for (const prim of doc.meshes[node.mesh].primitives) {
+      const P = read(prim.attributes.POSITION), I = read(prim.indices), pts = [];
+      for (let i = 0; i < P.length; i += 3) pts.push(madd(turn([P[i] * s[0], P[i + 1] * s[1], P[i + 2] * s[2]]), t, 1));
+      if (prim.mode === 1) {                                    // where solids run into each other
+        for (let i = 0; i < I.length; i += 2) edges.push([pts[I[i]], pts[I[i + 1]], [0, 0, 0], [0, 0, 0], 2]);
+        continue;
+      }
+      const to = isFlat[prim.material] ? ink : solid, first = to.pos.length / 3, N = read(prim.attributes.NORMAL);
+      for (const p of pts) { to.pos.push(p[0], p[1], p[2]); to.mat.push(prim.material); }
+      for (let i = 0; i < N.length; i += 3) to.nrm.push(...turn([N[i], N[i + 1], N[i + 2]]));
+      for (const i of I) to.idx.push(first + i);
+      if (to === solid) findEdges(pts, I, edges, boxes);
+    }
+  }
+  return { tones, names, solid, ink, edges, boxes };
+}
+
+/** Collect the edges of one closed solid with the normals of both faces; the shader picks which to ink. */
+function findEdges(pts, I, edges, boxes) {
+  const ids = new Map(), spot = pts.map(p => {
+    const k = p.map(c => Math.round(c * 5000)).join();
+    if (!ids.has(k)) ids.set(k, ids.size);
+    return ids.get(k);
+  });
+  const sides = new Map();
+  for (let i = 0; i < I.length; i += 3) {
+    const [a, b, c] = [I[i], I[i + 1], I[i + 2]], n = cross(sub(pts[b], pts[a]), sub(pts[c], pts[a]));
+    if (len(n) < 1e-9) continue;
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) {
+      if (spot[u] === spot[v]) continue;
+      const k = Math.min(spot[u], spot[v]) * 1e6 + Math.max(spot[u], spot[v]);
+      if (sides.has(k)) sides.get(k).push(unit(n)); else sides.set(k, [pts[u], pts[v], unit(n)]);
+    }
+  }
+  for (const [a, b, n0, n1] of sides.values()) {
+    if (!n1) { edges.push([a, b, n0, n0, 1]); continue; }
+    const d = dot(n0, n1);
+    if (d < Math.cos(.6 * Math.PI / 180)) edges.push([a, b, n0, n1, d < Math.cos(40 * Math.PI / 180) ? 1 : 0]);
+  }
+  if (ids.size === 8 && I.length === 36) {                       // plain boxes are solid to fly into
+    const lo = [0, 1, 2].map(k => Math.min(...pts.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...pts.map(p => p[k])));
+    boxes.push([lo, hi]);
+  }
+}
+
+// ---------------------------------------------------------------- shaders
+const SUN = unit([-0.30, 1.0, 0.62]);                            // the drawing's light, in glTF axes
+const SOLID_VS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in float m;
+uniform mat4 V, P, S; out vec3 vn; out vec3 vs; flat out int vm;
+void main() { vn = n; vm = int(m); vs = (S * vec4(p + n * .05, 1.)).xyz * .5 + .5; gl_Position = P * V * vec4(p, 1.); }`;
+const SOLID_FS = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 vn; in vec3 vs; flat in int vm; uniform vec3 tones[48]; uniform vec3 sun; uniform sampler2DShadow shade; out vec4 o;
+void main() {
+  float v = max(dot(normalize(vn), sun), 0.), w = fwidth(v) + 1e-4, s = 0.;
+  vec2 px = 1. / vec2(textureSize(shade, 0));
+  for (int i = 0; i < 9; i++) s += texture(shade, vec3(vs.xy + (vec2(i % 3, i / 3) - 1.) * px, vs.z - .0006));
+  s = smoothstep(.35, .65, s / 9.);
+  vec3 c = mix(tones[vm * 3 + 2], tones[vm * 3 + 1], smoothstep(.2 - w, .2 + w, v));
+  c = mix(c, tones[vm * 3], smoothstep(.68 - w, .68 + w, v));
+  o = vec4(mix(tones[vm * 3 + 2], c, s), 1.);
+}`;
+const SHADE_VS = `#version 300 es
+layout(location=0) in vec3 p; uniform mat4 S; void main() { gl_Position = S * vec4(p, 1.); }`;
+const SHADE_FS = `#version 300 es
+void main() {}`;
+// Lettering is lifted slightly toward the eye so it never sinks into the face it sits on.
+const INK_VS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=2) in float m; uniform mat4 V, P; uniform vec3 tones[48]; out vec3 c;
+void main() { vec4 e = V * vec4(p, 1.); e.xyz *= 1. - min(.02 / length(e.xyz), .5); c = tones[int(m) * 3]; gl_Position = P * e; }`;
+const INK_FS = `#version 300 es
+precision highp float; in vec3 c; out vec4 o; void main() { o = vec4(c, 1.); }`;
+// One ribbon per edge. Outlines (one face toward the eye, one away) are heavier than creases, as in the drawing.
+const LINE_VS = `#version 300 es
+layout(location=0) in vec3 a; layout(location=1) in vec3 b; layout(location=2) in vec3 na; layout(location=3) in vec3 nb; layout(location=4) in float kind;
+uniform mat4 V, P; uniform vec3 eye; uniform vec2 size; uniform float near, unitPx; out vec3 q; flat out float g;
+vec4 lift(vec3 e) { return P * vec4(e * (1. - min(.12 / length(e), .5)), 1.); }
+void main() {
+  gl_Position = vec4(2., 2., 2., 1.); q = vec3(0.); g = 1.;
+  vec3 e = eye - (a + b) * .5; bool fa = dot(na, e) > 0., fb = dot(nb, e) > 0., rim = fa != fb;
+  if (kind < 1.5 && ((!fa && !fb) || (kind < .5 && !rim))) return;
+  vec3 u = (V * vec4(a, 1.)).xyz, v = (V * vec4(b, 1.)).xyz;
+  if (u.z > -near && v.z > -near) return;
+  if (u.z > -near) u = mix(v, u, (v.z + near) / (v.z - u.z)); else if (v.z > -near) v = mix(u, v, (u.z + near) / (u.z - v.z));
+  vec4 cu = lift(u), cv = lift(v); vec2 su = cu.xy / cu.w * size * .5, sv = cv.xy / cv.w * size * .5;
+  float L = max(length(sv - su), 1e-3); vec2 d = L > .01 ? (sv - su) / L : vec2(1., 0.);
+  bool far = gl_VertexID > 1; float side = float(gl_VertexID & 1) * 2. - 1.; vec4 c = far ? cv : cu;
+  float r = clamp((rim && kind < 1.5 ? .085 : .05) * P[1][1] * size.y * .5 / c.w, (rim ? .75 : .5) * unitPx, 2.2 * unitPx), pad = r + 1.;
+  vec2 s = (far ? sv : su) + d * (far ? pad : -pad) + vec2(-d.y, d.x) * side * pad;
+  q = vec3(far ? L + pad : -pad, side * pad, r); g = L;
+  gl_Position = vec4(s / size * 2., c.z / c.w, 1.);              // already divided, so q runs evenly across the screen
+}`;
+const LINE_FS = `#version 300 es
+precision highp float; in vec3 q; flat in float g; out vec4 o;
+void main() { if (length(vec2(q.x - clamp(q.x, 0., g), q.y)) > q.z) discard; o = vec4(vec3(17. / 255.), 1.); }`;
+
+// ---------------------------------------------------------------- GPU
+const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance" });
+let gpu = null, model = null;
+
+function program(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+  const u = {};
+  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
+    const name = gl.getActiveUniform(p, i).name.replace("[0]", "");
+    u[name] = gl.getUniformLocation(p, name);
+  }
+  return { p, u };
+}
+
+function upload(stream) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const attr = (loc, data, size, type, norm) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, type, norm, 0, 0);
+  };
+  attr(0, stream.pos, 3, gl.FLOAT, false);
+  attr(1, stream.nrm, 3, gl.FLOAT, false);
+  attr(2, stream.mat, 1, gl.UNSIGNED_BYTE, false);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, stream.idx, gl.STATIC_DRAW);
+  return { vao, count: stream.idx.length };
+}
+
+function uploadEdges(data, count) {
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36], [4, 1, 48]].forEach(([loc, size, at]) => {
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 52, at);
+    gl.vertexAttribDivisor(loc, 1);
+  });
+  return { vao, count };
+}
+
+function setup() {
+  const g = { solid: program(SOLID_VS, SOLID_FS), shade: program(SHADE_VS, SHADE_FS), ink: program(INK_VS, INK_FS), line: program(LINE_VS, LINE_FS) };
+  g.solidMesh = upload(model.solid); g.inkMesh = upload(model.ink); g.lines = uploadEdges(model.edges, model.edgeCount);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(1, 1, 1, 1);
+
+  // the sun never moves, so its shadows are drawn once
+  const N = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)), tex = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, N, N);
+  for (const [k, v] of [["MIN_FILTER", gl.LINEAR], ["MAG_FILTER", gl.LINEAR], ["WRAP_S", gl.CLAMP_TO_EDGE], ["WRAP_T", gl.CLAMP_TO_EDGE],
+    ["COMPARE_MODE", gl.COMPARE_REF_TO_TEXTURE], ["COMPARE_FUNC", gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], v);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+  gl.viewport(0, 0, N, N); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(g.shade.p); gl.uniformMatrix4fv(g.shade.u.S, false, model.sunMatrix);
+  gl.bindVertexArray(g.solidMesh.vao); gl.drawElements(gl.TRIANGLES, g.solidMesh.count, gl.UNSIGNED_INT, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  for (const q of [g.solid, g.ink]) { gl.useProgram(q.p); gl.uniform3fv(q.u.tones, model.palette); }
+  gl.useProgram(g.solid.p);
+  gl.uniform3fv(g.solid.u.sun, SUN); gl.uniform1i(g.solid.u.shade, 0); gl.uniformMatrix4fv(g.solid.u.S, false, model.sunMatrix);
+  return g;
+}
+
+/** Turn the parsed model into typed arrays and work out its size, sun and overview. */
+function prepare(raw) {
+  const pack = s => ({ pos: new Float32Array(s.pos), nrm: new Float32Array(s.nrm), mat: new Uint8Array(s.mat), idx: new Uint32Array(s.idx) });
+  const m = { solid: pack(raw.solid), ink: pack(raw.ink), boxes: raw.boxes, edgeCount: raw.edges.length, edges: new Float32Array(raw.edges.length * 13) };
+  raw.edges.forEach((e, i) => m.edges.set([...e[0], ...e[1], ...e[2], ...e[3], e[4]], i * 13));
+  if (raw.tones.length > 16) throw new Error("more than 16 materials");
+  m.palette = new Float32Array(16 * 9);
+  raw.tones.forEach((t, i) => t.forEach((h, k) => [1, 3, 5].forEach((at, c) => { m.palette[i * 9 + k * 3 + c] = parseInt(h.slice(at, at + 2), 16) / 255; })));
+
+  const span = (axis, streams) => {
+    let lo = Infinity, hi = -Infinity;
+    for (const s of streams) for (let i = 0; i < s.pos.length; i += 3) {
+      const d = s.pos[i] * axis[0] + s.pos[i + 1] * axis[1] + s.pos[i + 2] * axis[2];
+      if (d < lo) lo = d; if (d > hi) hi = d;
+    }
+    return [lo, hi];
+  };
+  const box = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => span(a, [m.solid, m.ink]));
+  m.center = box.map(s => (s[0] + s[1]) / 2);
+  m.radius = len(box.map(s => (s[1] - s[0]) / 2)) + 1;
+  const o = orient(ISO.yaw, ISO.pitch);
+  m.frame = { x: span(o.r, [m.solid, m.ink]), y: span(o.u, [m.solid, m.ink]) };
+  const f = SUN.map(c => -c), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), X = span(r, [m.solid]), Y = span(u, [m.solid]), Z = span(f, [m.solid]);
+  const k = (s, pad) => [2 / (s[1] - s[0] + pad), -(s[1] + s[0]) / (s[1] - s[0] + pad)], [x, dx] = k(X, 1), [y, dy] = k(Y, 1), [z, dz] = k(Z, 1);
+  m.sunMatrix = new Float32Array([r[0] * x, u[0] * y, f[0] * z, 0, r[1] * x, u[1] * y, f[1] * z, 0, r[2] * x, u[2] * y, f[2] * z, 0, dx, dy, dz, 1]);
+  return m;
+}
+
+// ---------------------------------------------------------------- camera
+const ISO = { yaw: Math.PI / 4, pitch: -Math.atan(Math.SQRT1_2) };       // the drawing's true isometric angle
+const FAR_FOV = 3 * Math.PI / 180, FLY_FOV = 60 * Math.PI / 180, MAX_PITCH = 89 * Math.PI / 180;
+const cam = { pos: [0, 0, 0], yaw: ISO.yaw, pitch: ISO.pitch, fov: FAR_FOV, vel: [0, 0, 0], speed: 16, mode: "overview", scale: 1 };
+window.viewer = cam;
+const keys = new Set();
+let move = null, dirty = true, last = 0, slow = 0;
+
+function orient(yaw, pitch) {                                      // yaw 0 looks along -Z; positive turns left
+  const f = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+  const r = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  return { f, r, u: cross(r, f) };
+}
+
+/** The overview is a very long lens, close enough to isometric; t = 1 is the same view through the flying lens. */
+function overview(t) {
+  const W = canvas.clientWidth, H = canvas.clientHeight, { x, y } = model.frame, w = x[1] - x[0], h = y[1] - y[0], tall = W < 761 || W < H, square = W / H <= 1.6;
+  const m = Math.min(W, H) * .045, top = tall ? $("intro").getBoundingClientRect().bottom + 12 : m;
+  const bottom = tall || square ? H - $("legend").getBoundingClientRect().top + 12 : m, left = tall || square ? m : W * .1;
+  const roomy = Math.max(H - top - (bottom < H ? bottom : m), H * .3), px = Math.max(w / (W - left - m), h / roomy);
+  const cx = tall ? W / 2 : W - m - w / px / 2, cy = top + roomy / 2, o = orient(ISO.yaw, ISO.pitch);
+  const at = [0, 1, 2].map(k => o.r[k] * ((x[0] + x[1]) / 2 + (W / 2 - cx) * px) + o.u[k] * ((y[0] + y[1]) / 2 + (cy - H / 2) * px) + o.f[k] * dot(model.center, o.f));
+  const half = H * px / 2 * mix(1, .95, t), fov = mix(FAR_FOV, FLY_FOV, t);
+  return { pos: madd(at, o.f, -half / Math.tan(fov / 2)), yaw: ISO.yaw, pitch: ISO.pitch, fov };
+}
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+function takeOff() {
+  if (cam.mode !== "overview" || !model) return;
+  cam.mode = "flying"; document.body.classList.add("flying");
+  move = { t: 0, time: calm.matches ? 0 : 1.3, at: t => overview(ease(t)) };
+  dirty = true;
+}
+function goHome() {
+  if (cam.mode !== "flying" || !model) return;
+  cam.mode = "overview"; cam.vel = [0, 0, 0]; keys.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.body.classList.remove("flying");
+  const from = { ...cam }, near = overview(1), turn = ((ISO.yaw - from.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+  move = { t: 0, time: calm.matches ? 0 : 1.9, at: t => {
+    if (t >= .5) return overview(1 - ease(t * 2 - 1));
+    const e = ease(t * 2);
+    return { pos: from.pos.map((c, k) => mix(c, near.pos[k], e)), yaw: from.yaw + turn * e, pitch: mix(from.pitch, ISO.pitch, e), fov: mix(from.fov, near.fov, e) };
+  } };
+  dirty = true;
+}
+
+function look(dx, dy) {
+  if (cam.mode !== "flying" || move) return;
+  cam.yaw -= dx; cam.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, cam.pitch - dy));
+  dirty = true;
+}
+
+/** Slide along plain boxes instead of entering them. */
+function collide(p) {
+  for (const [lo, hi] of model.boxes) {
+    const pad = .35, out = [0, 1, 2].map(k => p[k] - lo[k] < hi[k] - p[k] ? [lo[k] - pad - p[k], k] : [hi[k] + pad - p[k], k]);
+    if (p.every((c, k) => c > lo[k] - pad && c < hi[k] + pad)) {
+      const [d, k] = out.reduce((a, b) => Math.abs(a[0]) < Math.abs(b[0]) ? a : b);
+      p[k] += d;
+    }
+  }
+}
+
+function step(dt) {
+  if (move) {
+    move.t = move.time ? Math.min(1, move.t + dt / move.time) : 1;
+    Object.assign(cam, move.at(move.t));
+    if (move.t === 1) move = null;
+    return dirty = true;
+  }
+  if (cam.mode === "overview") { if (dirty) Object.assign(cam, overview(0)); return; }
+  const on = (...c) => c.some(k => keys.has(k)) ? 1 : 0, turn = 1.5 * dt;
+  const tx = on("ArrowRight") - on("ArrowLeft"), ty = on("ArrowDown") - on("ArrowUp");
+  if (tx || ty) look(tx * turn, ty * turn);
+  const o = orient(cam.yaw, cam.pitch), side = on("KeyD") - on("KeyA"), ahead = on("KeyW") - on("KeyS"), lift = on("KeyE", "Space") - on("KeyQ", "KeyC");
+  let want = [0, 1, 2].map(k => o.f[k] * ahead + o.r[k] * side + (k === 1 ? lift : 0));
+  const l = len(want);
+  if (l > 0) want = want.map(c => c / l * cam.speed * (on("ShiftLeft", "ShiftRight") ? 3 : 1));
+  const k = 1 - Math.exp(-10 * dt);
+  cam.vel = cam.vel.map((v, i) => mix(v, want[i], k));
+  if (len(cam.vel) < .01) { cam.vel = [0, 0, 0]; return; }
+  // short steps, so a fast flight cannot jump through a thin box
+  const parts = Math.ceil(len(cam.vel) * dt / .3);
+  for (let i = 0; i < parts; i++) { cam.pos = madd(cam.pos, cam.vel, dt / parts); collide(cam.pos); }
+  const away = sub(cam.pos, model.center), limit = model.radius * 2.5;
+  if (len(away) > limit) cam.pos = madd(model.center, unit(away), limit);
+  dirty = true;
+}
+
+// ---------------------------------------------------------------- draw
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+  const best = Math.max(dpr, Math.min(2 * dpr, 2, Math.sqrt(7e6 / (w * h)))), s = Math.max(Math.min(dpr, 1), best * cam.scale);
+  const W = Math.round(w * s), H = Math.round(h * s);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
+  return s;
+}
+
+function draw(unitPx) {
+  const W = canvas.width, H = canvas.height, o = orient(cam.yaw, cam.pitch), d = len(sub(cam.pos, model.center));
+  const near = Math.max(.1, d - model.radius), far = d + model.radius, f = 1 / Math.tan(cam.fov / 2);
+  const P = new Float32Array([f * H / W, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
+  const V = viewMatrix(o.r, o.u, o.f, cam.pos);
+  gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  for (const q of [gpu.solid, gpu.ink, gpu.line]) { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.V, false, V); gl.uniformMatrix4fv(q.u.P, false, P); }
+  gl.uniform3fv(gpu.line.u.eye, cam.pos); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.near, near); gl.uniform1f(gpu.line.u.unitPx, unitPx);
+  gl.bindVertexArray(gpu.lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gpu.lines.count);
+  gl.useProgram(gpu.solid.p); gl.bindVertexArray(gpu.solidMesh.vao); gl.drawElements(gl.TRIANGLES, gpu.solidMesh.count, gl.UNSIGNED_INT, 0);
+  gl.useProgram(gpu.ink.p); gl.bindVertexArray(gpu.inkMesh.vao); gl.drawElements(gl.TRIANGLES, gpu.inkMesh.count, gl.UNSIGNED_INT, 0);
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const gap = now - last; last = now;
+  if (!gpu) return;
+  step(Math.min(gap / 1000, .05));
+  const s = resize();
+  if (!dirty) { slow = 0; return; }
+  dirty = false;
+  draw(s);
+  // drop the resolution if this computer cannot keep up
+  slow = gap > 28 && gap < 250 ? slow + 1 : 0;
+  if (slow > 30 && cam.scale > .5) { cam.scale *= .8; slow = 0; }
+}
+
+// ---------------------------------------------------------------- controls
+const FLY_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyQ", "KeyC", "Space", "ShiftLeft", "ShiftRight", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const locked = () => document.pointerLockElement === canvas;
+function capture() {
+  canvas.focus({ preventScroll: true });
+  // Where the browser refuses to capture the mouse, dragging still looks around.
+  try { canvas.requestPointerLock()?.catch(() => {}); } catch { }
+}
+function showSpeed() { $("speed").textContent = Math.round(cam.speed); }
+
+$("fly").addEventListener("click", () => { takeOff(); capture(); });
+canvas.addEventListener("click", () => { if (!locked()) { takeOff(); capture(); } });
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (FLY_KEYS.has(e.code)) {
+    if (e.target === $("fly") && e.code === "Space") return;        // Space still presses the button
+    if (!e.code.startsWith("Shift")) { e.preventDefault(); takeOff(); }
+    if (cam.mode === "flying") keys.add(e.code);
+  } else if (e.code === "KeyR") goHome();
+  else if (e.code === "KeyH") document.body.classList.toggle("bare");
+});
+addEventListener("keyup", e => keys.delete(e.code));
+const release = () => keys.clear();
+addEventListener("blur", release);
+document.addEventListener("visibilitychange", release);
+document.addEventListener("pointerlockchange", () => { if (!locked()) release(); });
+canvas.addEventListener("pointermove", e => {
+  if (!locked() && !e.buttons) return;
+  if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return;   // some browsers report a jump on capture
+  look(e.movementX * .0022, e.movementY * .0022);
+});
+canvas.addEventListener("pointerdown", e => { if (!locked()) canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (cam.mode === "flying") { cam.speed = Math.max(3, Math.min(80, cam.speed * Math.exp(-Math.sign(e.deltaY) * .12))); showSpeed(); }
+}, { passive: false });
+addEventListener("resize", () => { dirty = true; });
+canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); gpu = null; });
+canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); dirty = true; });
+
+// ---------------------------------------------------------------- start
+(async () => {
+  const fail = text => { $("message").textContent = text; document.body.classList.add("failed"); };
+  if (!gl) return fail("This page needs WebGL 2, which this browser has turned off or does not support.");
+  try {
+    const raw = readGlb(await unpack());
+    $("key").innerHTML = LEGEND.map(([name, label]) => {
+      const [lit, mid, dark] = raw.tones[raw.names[name]];
+      return `<li><svg viewBox="0 0 18 20" stroke="#111" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M9 1 17 5.5 9 10 1 5.5Z" fill="${lit}"/><path d="M1 5.5 9 10V19L1 14.5Z" fill="${mid}"/><path d="M17 5.5 9 10V19L17 14.5Z" fill="${dark}"/></svg>${label}</li>`;
+    }).join("");
+    model = prepare(raw);
+    gpu = setup();
+    await document.fonts.ready;
+    $("message").textContent = ""; $("fly").disabled = false; showSpeed();
+    requestAnimationFrame(frame);
+  } catch (err) {
+    fail("The model could not be drawn: " + err.message);
+    throw err;
+  }
+})();
+</script>
+</body>
+</html>
