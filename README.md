@@ -1,11 +1,12 @@
 # Sato illustration
 
-An isometric illustration of the Sato backend, as Blender scenes and as a WebGL page. Click `%harness` in the page to open it up and see how the agent works inside.
+An isometric illustration of the Sato backend, as Blender scenes and as a WebGL page. Click `%harness` in the page to open it up and see how the agent works inside, then follow one request through it in twelve steps.
 
 - `sato-backend.blend`: the whole backend, with its fonts packed in
 - `sato-harness.blend`: the inside of `%harness`, with its fonts packed in
-- `index.html`: the built page. It is one self-contained file, so open it in a browser or put it on any static host. Add `#harness` to the address to start inside `%harness`.
-- `webgl/viewer.html`: the page's source: layout, shaders, controls and the opening animation
+- `sato-harness-request.blend`: one request through `%harness`, in twelve numbered steps, with its fonts packed in
+- `index.html`: the built page. It is one self-contained file, so open it in a browser or put it on any static host. Add `#harness` to the address to start inside `%harness`, or `#request` to start at the twelve steps.
+- `webgl/viewer.html`: the page's source: layout, shaders, controls, animation and the text of the steps
 - `webgl/export_glb.py`: exports the scenes and builds the page
 - `webgl/fonts/`: Inter, cut down to the characters the page uses
 
@@ -14,14 +15,16 @@ An isometric illustration of the Sato backend, as Blender scenes and as a WebGL 
 | Control | What it does |
 |---|---|
 | Click `%harness` | Open it |
-| Esc, the browser's Back button, or **Back to the backend** | Close it |
-| Drag or arrow keys | Move the drawing |
+| **Follow one request**, inside `%harness` | Show the twelve steps |
+| Click a step or its number, the arrow buttons, or the left and right arrow keys | Go to a step |
+| Esc, the browser's Back button, or **Back** | Go back one drawing |
+| Drag or arrow keys (with Shift, in the twelve steps) | Move the drawing |
 | Scroll, pinch, or + and - | Zoom |
-| Esc, 0 or **Show all**, when zoomed in | Show the whole drawing again |
+| Esc, 0 or **Show all**, when zoomed in or at a step | Show the whole drawing again |
 
 ## Rebuild the page
 
-`index.html` is generated, so edit a scene or `webgl/viewer.html` instead, then run both of these from the top of the repo (built with Blender 5.3.1):
+`index.html` is generated, so edit a scene or `webgl/viewer.html` instead, then run these from the top of the repo (built with Blender 5.3.1):
 
 ```bash
 blender --background sato-backend.blend --python webgl/export_glb.py
@@ -31,8 +34,12 @@ blender --background sato-backend.blend --python webgl/export_glb.py
 blender --background sato-harness.blend --python webgl/export_glb.py
 ```
 
+```bash
+blender --background sato-harness-request.blend --python webgl/export_glb.py
+```
+
 After that, a change to one scene only needs that scene's command.
 
-The page matches parts by their object names. `%harness` and `Sato's node plinth` must keep their names in both scenes. Most other parts with the same name in both, such as `Sato EYRE cartridge`, move from their place in one drawing to their place in the other.
+The page matches parts by their object names. `%harness` and `Sato's node plinth` must keep their names in every scene. Most other parts with the same name in two scenes, such as `Sato EYRE cartridge`, move from their place in one drawing to their place in the other. `STAGES` in `webgl/viewer.html` lists the parts each step lights up, also by name.
 
-The backend was drawn from `tloncorp/tlon-apps` at `5922c5d822` and `%harness` at `427221ec7c`, December 2026. Inter and JetBrains Mono are used under the SIL Open Font License 1.1.
+The backend was drawn from `tloncorp/tlon-apps` at `5922c5d822` and both `%harness` drawings at `427221ec7c`, December 2026. Inter and JetBrains Mono are used under the SIL Open Font License 1.1.

@@ -1,16 +1,18 @@
 """Export the scene that is open as a .glb, then pack every scene into one self-contained WebGL page.
 
     blender --background sato-backend.blend --python webgl/export_glb.py
-    blender --background sato-harness.blend --python webgl/export_glb.py [-- --page-only]
+    blender --background sato-harness.blend --python webgl/export_glb.py
+    blender --background sato-harness-request.blend --python webgl/export_glb.py [-- --page-only]
 
 Run from the top of the repo, once for each .blend that changed. Writes a .glb named after the .blend, then index.html,
-using viewer.html and fonts/ beside this file. The page needs both .glb files.
+using viewer.html and fonts/ beside this file. The page needs all three .glb files.
 --page-only rebuilds index.html from the last .glb files, for changes to viewer.html alone.
 The .blend is changed in memory only, never saved. What the .glb gains over the .blend:
   - plain materials any viewer can read, with the three toon tones kept in each material's extras
   - a "Meeting lines" object: the lines where solids run into each other
   - "part" and "group" in each object's extras. A part is one solid and the lettering on it. A group is the parts that
     stand or lean on each other, such as a cartridge and its instrument. The page moves things by part and by group.
+  - an empty called "Number 1" and so on at the middle of each number on the drawing. The page draws the numbers itself.
 """
 import base64, gzip, math, os, sys
 import bpy
@@ -19,7 +21,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import intersect_ray_tri
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCENES = ["sato-backend", "sato-harness"]
+SCENES = ["sato-backend", "sato-harness", "sato-harness-request"]
 glb_path = lambda name: os.path.join(HERE, "..", name + ".glb")
 PAGE = os.path.join(HERE, "..", "index.html")
 SOLID = [c for c in ("Nodes", "Vanes", "Agents", "Inside harness", "Pipes", "Apps and outside services") if c in bpy.data.collections]
@@ -122,6 +124,12 @@ def export(glb):
                 continue
             ob.data.shade_smooth()
             ob.data.set_sharp_from_angle(angle=math.radians(35))
+
+    numbers = [ob for ob in bpy.data.objects if ob.name.startswith("Balloon rim ")]
+    for ob in numbers:
+        at = bpy.data.objects.new("Number " + ob.name.split()[-1], None)
+        at.location = sum((ob.matrix_world @ v.co for v in ob.data.vertices), Vector()) / len(ob.data.vertices)
+        bpy.data.collections["Labels"].objects.link(at)
 
     def srgb(c):
         return "#" + "".join("%02X" % round(255 * (12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055)) for v in c[:3])
