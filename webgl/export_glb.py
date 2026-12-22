@@ -1,13 +1,16 @@
-"""Export sato-backend.blend as a .glb, then pack it into one self-contained WebGL page.
+"""Export the scene that is open as a .glb, then pack every scene into one self-contained WebGL page.
 
-    blender --background sato-backend.blend --python webgl/export_glb.py [-- --page-only]
+    blender --background sato-backend.blend --python webgl/export_glb.py
+    blender --background sato-harness.blend --python webgl/export_glb.py [-- --page-only]
 
-Run from the top of the repo. Writes sato-backend.glb and index.html there, using viewer.html and fonts/ beside this file.
---page-only rebuilds index.html from the last .glb, for changes to viewer.html alone.
+Run from the top of the repo, once for each .blend that changed. Writes a .glb named after the .blend, then index.html,
+using viewer.html and fonts/ beside this file. The page needs both .glb files.
+--page-only rebuilds index.html from the last .glb files, for changes to viewer.html alone.
 The .blend is changed in memory only, never saved. What the .glb gains over the .blend:
   - plain materials any viewer can read, with the three toon tones kept in each material's extras
-  - labels on the backs of boxes, so they read from both sides
   - a "Meeting lines" object: the lines where solids run into each other
+  - "part" and "group" in each object's extras. A part is one solid and the lettering on it. A group is the parts that
+    stand or lean on each other, such as a cartridge and its instrument. The page moves things by part and by group.
 """
 import base64, gzip, math, os, sys
 import bpy
@@ -16,10 +19,11 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import intersect_ray_tri
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GLB, PAGE = (os.path.join(HERE, "..", f) for f in ("sato-backend.glb", "index.html"))
-SOLID = ["Nodes", "Vanes", "Agents", "Pipes", "Apps and outside services"]
+SCENES = ["sato-backend", "sato-harness"]
+glb_path = lambda name: os.path.join(HERE, "..", name + ".glb")
+PAGE = os.path.join(HERE, "..", "index.html")
+SOLID = [c for c in ("Nodes", "Vanes", "Agents", "Inside harness", "Pipes", "Apps and outside services") if c in bpy.data.collections]
 FLAT = ["Ink details", "Labels"]
-scene = bpy.context.scene
 
 def world_mesh(ob, deps):
     ev = ob.evaluated_get(deps)
@@ -52,42 +56,70 @@ def meet(p, q):
     best = max(((a, b) for a in pts for b in pts), key=lambda s: (s[0] - s[1]).length, default=None)
     return best if best and (best[0] - best[1]).length > 2e-3 else None
 
-def export():
+def box_of(v):
+    return tuple(Vector([g(q[k] for q in v) for k in range(3)]) for g in (min, max))
+
+def sort_parts(solids, deps):
+    """Number the parts and groups; see the top of this file."""
+    near = lambda a, b, gap: all(a[0][k] < b[1][k] + gap and b[0][k] < a[1][k] + gap for k in range(3))
+    root = list(range(len(solids)))
+    def find(i):
+        while root[i] != i:
+            i = root[i]
+        return i
+    ground = lambda s: s[1].name.endswith(" plinth") or s[1].name == "%harness"      # floors would join everything
+    for i, a in enumerate(solids):
+        for j in range(i):
+            b = solids[j]
+            if (a[0] == "Pipes") == (b[0] == "Pipes") and not ground(a) and not ground(b) and near(a[2], b[2], 0.15):
+                root[find(i)] = find(j)
+    for i, (_, ob, _) in enumerate(solids):
+        ob["part"], ob["group"] = i, find(i)
+    n = len(solids)
+    for c in FLAT:
+        for ob in bpy.data.collections[c].objects:
+            v = world_mesh(ob, deps)[0]
+            if not v:
+                continue
+            lo, hi = box_of(v)
+            on = [(math.prod(h - l for l, h in zip(*s[2])), i) for i, s in enumerate(solids)
+                  if all(s[2][0][k] - 0.06 < lo[k] and hi[k] < s[2][1][k] + 0.06 for k in range(3))]
+            if on:
+                ob["part"] = min(on)[1]
+                ob["group"] = solids[ob["part"]][1]["group"]
+            else:                                              # lettering on the floor
+                ob["part"] = ob["group"] = n
+                n += 1
+
+def export(glb):
     deps = bpy.context.evaluated_depsgraph_get()
-    solids = []
+    solids, sorted_ = [], []
     for c in SOLID:
         for ob in bpy.data.collections[c].objects:
             v, f, t = world_mesh(ob, deps)
-            lo, hi = (Vector([g(q[k] for q in v) for k in range(3)]) for g in (min, max))
+            lo, hi = box_of(v)
             solids.append((lo, hi, v, f, t, BVHTree.FromPolygons(v, t)))
+            sorted_.append((c, ob, (lo, hi)))
+    sort_parts(sorted_, deps)
 
     # where solids run into each other
-    mv = []
+    mv = {}
     for i, (lo, hi, v, _, t, tree) in enumerate(solids):
         for lo2, hi2, v2, _, t2, tree2 in solids[i + 1:]:
             if all(lo[k] < hi2[k] and lo2[k] < hi[k] for k in range(3)):
                 for a, b in tree.overlap(tree2):
                     s = meet([v[k] for k in t[a]], [v2[k] for k in t2[b]])
                     if s:
-                        mv += s
-    new_object("Meeting lines", mv, [(k, k + 1) for k in range(0, len(mv), 2)], [], None, "Pipes")
-
-    # a label on the front of a box also goes on its back
-    boxes, backs = [(s[0], s[1]) for s in solids if len(s[2]) == 8 and len(s[3]) == 6], 0
-    for ob in list(bpy.data.collections["Labels"].objects):
-        v, f, _ = world_mesh(ob, deps)
-        if not v or max(q.y for q in v) - min(q.y for q in v) > 1e-4:
-            continue
-        x0, x1, z0, z1 = min(q.x for q in v), max(q.x for q in v), min(q.z for q in v), max(q.z for q in v)
-        for lo, hi in boxes:
-            if 0 < lo.y - v[0].y < 0.03 and lo.x <= x0 and x1 <= hi.x and lo.z <= z0 and z1 <= hi.z:
-                new_object(ob.name + " (back)", [(lo.x + hi.x - q.x, lo.y + hi.y - q.y, q.z) for q in v], [], f, ob.material_slots[0].material, "Labels")
-                backs += 1
-                break
+                        mv.setdefault(i, []).extend(s)
+    for i, v in mv.items():
+        ob = new_object("Meeting lines %d" % i, v, [(k, k + 1) for k in range(0, len(v), 2)], [], None, "Pipes")
+        ob["part"], ob["group"] = sorted_[i][1]["part"], sorted_[i][1]["group"]
 
     # hard edges by angle alone: the drawing left one edge of each box soft, on the side it never showed
     for c in SOLID:
         for ob in bpy.data.collections[c].objects:
+            if not ob.data.polygons:
+                continue
             ob.data.shade_smooth()
             ob.data.set_sharp_from_angle(angle=math.radians(35))
 
@@ -113,16 +145,17 @@ def export():
     for c in SOLID + FLAT:
         for ob in bpy.data.collections[c].objects:
             ob.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=GLB, export_format="GLB", use_selection=True, use_mesh_edges=True, export_extras=True,
+    bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, use_mesh_edges=True, export_extras=True,
                               export_apply=True, export_animations=False, export_texcoords=False, export_cameras=False,
                               export_lights=False, export_yup=True)
-    print("EXPORT glb", os.path.getsize(GLB), "solids", len(solids), "meeting lines", len(mv) // 2, "back labels", backs)
+    print("EXPORT glb", os.path.getsize(glb), "solids", len(solids), "groups", len({s[1]["group"] for s in sorted_}), "meeting lines", sum(map(len, mv.values())) // 2)
 
 def pack():
     b64 = lambda b: base64.b64encode(b).decode()
     page = open(os.path.join(HERE, "viewer.html"), encoding="utf-8").read()
     parts = {"{{font:%s}}" % f: b64(open(os.path.join(HERE, "fonts", f + ".woff2"), "rb").read()) for f in ("title", "text", "strong")}
-    parts["{{glb}}"] = b64(gzip.compress(open(GLB, "rb").read(), 9, mtime=0))
+    for name in SCENES:
+        parts["{{glb:%s}}" % name] = b64(gzip.compress(open(glb_path(name), "rb").read(), 9, mtime=0))
     for tag, data in parts.items():
         assert page.count(tag) == 1, tag
         page = page.replace(tag, data)
@@ -130,6 +163,9 @@ def pack():
     print("EXPORT page", os.path.getsize(PAGE))
 
 if "--page-only" not in sys.argv:
-    export()
-if os.path.exists(os.path.join(HERE, "viewer.html")):
+    export(glb_path(os.path.splitext(os.path.basename(bpy.data.filepath))[0]))
+missing = [name for name in SCENES if not os.path.exists(glb_path(name))]
+if missing:
+    print("EXPORT page not built yet: export", " and ".join(name + ".blend" for name in missing), "too")
+else:
     pack()

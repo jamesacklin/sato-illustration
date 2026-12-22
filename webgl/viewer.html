@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Sato backend</title>
-<!-- Source for ../index.html. export_glb.py fills in the fonts and the model. -->
+<link rel="icon" href="data:,">
+<!-- Source for ../index.html. export_glb.py fills in the fonts and the two models. -->
 <style>
 @font-face { font-family: "Inter Display"; font-weight: 700; src: url(data:font/woff2;base64,{{font:title}}) format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 400; src: url(data:font/woff2;base64,{{font:text}}) format("woff2"); }
@@ -12,62 +13,76 @@
 :root { color-scheme: light; --ink: #111; --quiet: #5c5c5c; --edge: clamp(20px, 3vw, 48px); }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #fff; color: var(--ink); font: 400 16px/1.45 Inter, sans-serif; }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: pointer; }
-.flying canvas { cursor: crosshair; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; cursor: grab; }
+canvas:focus-visible { outline: 3px solid #f8733f; outline-offset: -3px; }
+.over canvas { cursor: pointer; }
+.dragging canvas { cursor: grabbing; }
 .page { position: fixed; pointer-events: none; transition: opacity .35s, visibility .35s; }
-#intro { left: var(--edge); top: var(--edge); }
-#legend { left: var(--edge); bottom: var(--edge); }
-#source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
-#hud { left: 50%; bottom: 20px; transform: translateX(-50%); background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; padding: 9px 16px; font-size: 14px; white-space: nowrap; }
-body:not(.flying) #hud, body.flying #intro, body.flying #legend, body.flying #source, body.bare #hud { opacity: 0; visibility: hidden; }
+.intro { left: var(--edge); top: var(--edge); }
+.legend { left: var(--edge); bottom: var(--edge); }
+.source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
+body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
 h1 { font: 700 clamp(34px, 4.4vw, 68px)/1.05 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
-#intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
-button { pointer-events: auto; font: 600 16px/1 Inter, sans-serif; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); border-radius: 8px; padding: 13px 20px; cursor: pointer; }
-button:hover { background: #fff; color: var(--ink); }
+.intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
+h1, .intro p { transition: opacity .25s; }
+.zoomed h1, .zoomed .intro p { opacity: 0; }
+.buttons { display: flex; gap: 10px; transition: transform .35s; }
+.zoomed .buttons { transform: translateY(var(--rise)); }
+button { pointer-events: auto; font: 600 16px/1 Inter, sans-serif; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); border-radius: 8px; padding: 13px 20px; cursor: pointer; white-space: nowrap; }
+button:hover, button.plain { background: #fff; color: var(--ink); }
+button.plain:hover { background: var(--ink); color: #fff; }
 button:focus-visible { outline: 3px solid #f8733f; outline-offset: 3px; }
+body:not(.zoomed) .plain { visibility: hidden; }
+#pin { position: fixed; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); padding: 0; border-radius: 50%; background: var(--ink); transition: opacity .2s, visibility .2s, background .15s; }
+#pin::before, #pin::after { content: ""; position: absolute; inset: calc(50% - 1px) 26%; background: #fff; }
+#pin::after { transform: rotate(90deg); }
+.over #pin { background: #cb5226; }
+body:not([data-view=backend]) #pin { opacity: 0; visibility: hidden; }
 h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 ul { list-style: none; padding: 0; }
-#legend li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.75; }
-#legend svg { width: 17px; height: 19px; flex: none; }
-#hud ul { display: flex; gap: 18px; }
-#hud b { font-weight: 600; }
+.legend li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.75; }
+.legend svg { width: 17px; height: 19px; flex: none; }
 #message { inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; }
-#message:empty, .failed #fly, .failed #legend { display: none; }
-@media (max-width: 760px) { #source { display: none; } #hud { white-space: normal; width: calc(100% - 24px); } #hud ul { flex-wrap: wrap; gap: 2px 16px; } }
-@media (min-width: 761px) and (max-aspect-ratio: 8/5) { #legend ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
-@media (max-width: 1200px) and (max-aspect-ratio: 8/5) { #source { display: none; } }
-@media (max-height: 620px) { #legend, #source { display: none; } }
-@media (prefers-reduced-motion: reduce) { .page { transition: none; } }
+#message:empty, .failed button, .failed .legend { display: none; }
+@media (max-width: 760px) { .source { display: none; } }
+@media (min-width: 761px) and (max-aspect-ratio: 8/5) { .legend ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
+@media (max-width: 1200px) and (max-aspect-ratio: 8/5) { .source { display: none; } }
+@media (max-height: 620px) { .legend, .source { display: none; } }
+@media (prefers-reduced-motion: reduce) { *, ::after { transition: none !important; } }
 </style>
 </head>
-<body>
-<canvas id="view" tabindex="0" aria-label="3D model of the Sato backend. Fly with W, A, S and D, and look with the mouse or arrow keys."></canvas>
-<header id="intro" class="page">
+<body data-view="backend">
+<canvas id="view" tabindex="0" role="img" aria-label="Isometric diagram. Drag or use the arrow keys to move. Scroll or press plus and minus to zoom."></canvas>
+<button id="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+<header class="intro page backend">
   <h1>The Sato backend</h1>
   <p>How its nodes, agents and outside services connect</p>
-  <button id="fly" type="button" disabled>Fly around it</button>
+  <div class="buttons"><button id="open" type="button" disabled>Open %harness</button><button class="plain" type="button">Show all</button></div>
 </header>
-<section id="legend" class="page">
-  <h2>Color key</h2>
-  <ul id="key"></ul>
-</section>
-<p id="source" class="page">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
-<div id="hud" class="page">
-  <ul>
-    <li><b>WASD</b> fly</li><li><b>Mouse</b> look</li><li><b>Scroll</b> zoom</li><li><b>E</b> up, <b>Q</b> down</li><li><b>Shift</b> faster</li>
-    <li><b>R</b> overview</li><li><b>H</b> hide this</li>
-  </ul>
-</div>
-<p id="message" class="page" role="status">Loading the model</p>
-<script type="application/octet-stream" id="glb">{{glb}}</script>
+<header class="intro page harness">
+  <h1>Inside %harness</h1>
+  <p>How Sato's agent gets from an input to a reply</p>
+  <div class="buttons"><button id="back" type="button">Back to the backend</button><button class="plain" type="button">Show all</button></div>
+</header>
+<section class="legend page backend"><h2>Color key</h2><ul></ul></section>
+<section class="legend page harness"><h2>Color key</h2><ul></ul></section>
+<p class="source page backend">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
+<p class="source page harness">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
+<p id="message" class="page" role="status">Loading the diagram</p>
+<script type="application/octet-stream" id="glb-backend">{{glb:sato-backend}}</script>
+<script type="application/octet-stream" id="glb-harness">{{glb:sato-harness}}</script>
 <script>
 "use strict";
-const $ = id => document.getElementById(id);
-const canvas = $("view");
-const LEGEND = [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon log", "Posts, queues and the session log"],
-  ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]];
+const $ = (q, all) => all ? [...document.querySelectorAll(q)] : document.querySelector(q);
+const canvas = $("#view"), pin = $("#pin"), body = document.body;
+const LEGEND = {
+  backend: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon log", "Posts, queues and the session log"],
+    ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]],
+  harness: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon white", "Steps in the loop"],
+    ["Toon log", "The session log and saved state"], ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]],
+};
 
-// ---------------------------------------------------------------- vectors and matrices (column major)
+// ---------------------------------------------------------------- vectors
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -75,23 +90,19 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const len = a => Math.hypot(a[0], a[1], a[2]);
 const unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const mix = (a, b, t) => a + (b - a) * t;
-const ease = t => t * t * (3 - 2 * t);
-function mul(a, b) {
-  const o = new Float32Array(16);
-  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
-    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-  return o;
-}
-const viewMatrix = (r, u, f, p) => new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, p), -dot(u, p), dot(f, p), 1]);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+const ramp = (a, b, t) => { const v = clamp((t - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
 
-// ---------------------------------------------------------------- read the .glb
-async function unpack() {
-  const text = $("glb").textContent, bin = atob(text), bytes = new Uint8Array(bin.length);
+// ---------------------------------------------------------------- read a .glb
+async function unpack(id) {
+  const el = $(id), bin = atob(el.textContent), bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  $("glb").remove();
+  el.remove();
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 }
 
+/** One piece per object in the file. Every vertex and edge keeps the number of its piece, so pieces can be moved. */
 function readGlb(buf) {
   const dv = new DataView(buf), jsonLen = dv.getUint32(12, true);
   const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen))), base = 28 + jsonLen;
@@ -104,32 +115,35 @@ function readGlb(buf) {
   const tones = doc.materials.map(m => { const t = m.extras.tones.split(" "); return t.length === 3 ? t : [t[0], t[0], t[0]]; });
   const isFlat = doc.materials.map(m => !m.extras.tones.includes(" "));
   const names = Object.fromEntries(doc.materials.map((m, i) => [m.name, i]));
-  const solid = { pos: [], nrm: [], mat: [], idx: [] }, ink = { pos: [], nrm: [], mat: [], idx: [] };
-  const edges = [], boxes = [];
+  const stream = () => ({ pos: [], nrm: [], mat: [], piece: [], idx: [] }), solid = stream(), ink = stream(), edges = [], pieces = [];
 
   for (const node of doc.nodes) {
     if (node.mesh === undefined) continue;
-    const t = node.translation || [0, 0, 0], q = node.rotation || [0, 0, 0, 1], s = node.scale || [1, 1, 1];
+    const t = node.translation || [0, 0, 0], q = node.rotation || [0, 0, 0, 1], s = node.scale || [1, 1, 1], id = pieces.length;
     const turn = v => { const c = cross(q, v), d = cross(q, [c[0] + q[3] * v[0], c[1] + q[3] * v[1], c[2] + q[3] * v[2]]); return madd(v, d, 2); };
+    const piece = { name: node.name, part: node.extras.part, group: node.extras.group, solid: false, box: emptyBox() };
+    pieces.push(piece);
     for (const prim of doc.meshes[node.mesh].primitives) {
       const P = read(prim.attributes.POSITION), I = read(prim.indices), pts = [];
       for (let i = 0; i < P.length; i += 3) pts.push(madd(turn([P[i] * s[0], P[i + 1] * s[1], P[i + 2] * s[2]]), t, 1));
       if (prim.mode === 1) {                                    // where solids run into each other
-        for (let i = 0; i < I.length; i += 2) edges.push([pts[I[i]], pts[I[i + 1]], [0, 0, 0], [0, 0, 0], 2]);
+        for (let i = 0; i < I.length; i += 2) edges.push([pts[I[i]], pts[I[i + 1]], [0, 0, 0], [0, 0, 0], 2, id]);
         continue;
       }
-      const to = isFlat[prim.material] ? ink : solid, first = to.pos.length / 3, N = read(prim.attributes.NORMAL);
-      for (const p of pts) { to.pos.push(p[0], p[1], p[2]); to.mat.push(prim.material); }
+      for (const p of pts) grow(piece.box, p, p);
+      const flat = isFlat[prim.material], to = flat ? ink : solid, first = to.mat.length, N = read(prim.attributes.NORMAL);
+      piece.solid ||= !flat;
+      for (const p of pts) { to.pos.push(p[0], p[1], p[2]); to.mat.push(prim.material); to.piece.push(id); }
       for (let i = 0; i < N.length; i += 3) to.nrm.push(...turn([N[i], N[i + 1], N[i + 2]]));
       for (const i of I) to.idx.push(first + i);
-      if (to === solid) findEdges(pts, I, edges, boxes);
+      if (!flat) findEdges(pts, I, edges, id);
     }
   }
-  return { tones, names, solid, ink, edges, boxes };
+  return { tones, names, solid, ink, edges, pieces };
 }
 
 /** Collect the edges of one closed solid with the normals of both faces; the shader picks which to ink. */
-function findEdges(pts, I, edges, boxes) {
+function findEdges(pts, I, edges, id) {
   const ids = new Map(), spot = pts.map(p => {
     const k = p.map(c => Math.round(c * 5000)).join();
     if (!ids.has(k)) ids.set(k, ids.size);
@@ -146,22 +160,21 @@ function findEdges(pts, I, edges, boxes) {
     }
   }
   for (const [a, b, n0, n1] of sides.values()) {
-    if (!n1) { edges.push([a, b, n0, n0, 1]); continue; }
+    if (!n1) { edges.push([a, b, n0, n0, 1, id]); continue; }
     const d = dot(n0, n1);
-    if (d < Math.cos(.6 * Math.PI / 180)) edges.push([a, b, n0, n1, d < Math.cos(40 * Math.PI / 180) ? 1 : 0]);
-  }
-  if (ids.size === 8 && I.length === 36) {                       // plain boxes are solid to fly into
-    const lo = [0, 1, 2].map(k => Math.min(...pts.map(p => p[k]))), hi = [0, 1, 2].map(k => Math.max(...pts.map(p => p[k])));
-    boxes.push([lo, hi]);
+    if (d < Math.cos(.6 * Math.PI / 180)) edges.push([a, b, n0, n1, d < Math.cos(40 * Math.PI / 180) ? 1 : 0, id]);
   }
 }
 
 // ---------------------------------------------------------------- shaders
 const SUN = unit([-0.30, 1.0, 0.62]);                            // the drawing's light, in glTF axes
+// Each piece has a scale and an offset in a small texture. unit is the size of the model's own unit in the backend's.
+const PUT = `uniform highp sampler2D place; uniform float unit;
+vec3 put(vec3 p, float i) { int k = int(i) * 2; return p * texelFetch(place, ivec2(k, 0), 0).xyz + texelFetch(place, ivec2(k + 1, 0), 0).xyz; }`;
 const SOLID_VS = `#version 300 es
-layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in float m;
-uniform mat4 V, P, S; out vec3 vn; out vec3 vs; flat out int vm;
-void main() { vn = n; vm = int(m); vs = (S * vec4(p + n * .05, 1.)).xyz * .5 + .5; gl_Position = P * V * vec4(p, 1.); }`;
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in float m; layout(location=3) in float i;
+uniform mat4 V, P, S; out vec3 vn; out vec3 vs; flat out int vm; ${PUT}
+void main() { vec3 w = put(p, i); vn = n; vm = int(m); vs = (S * vec4(w + n * .05 * unit, 1.)).xyz * .5 + .5; gl_Position = P * V * vec4(w, 1.); }`;
 const SOLID_FS = `#version 300 es
 precision highp float; precision highp sampler2DShadow;
 in vec3 vn; in vec3 vs; flat in int vm; uniform vec3 tones[48]; uniform vec3 sun; uniform sampler2DShadow shade; out vec4 o;
@@ -169,40 +182,40 @@ void main() {
   float v = max(dot(normalize(vn), sun), 0.), w = fwidth(v) + 1e-4, s = 0.;
   vec2 px = 1. / vec2(textureSize(shade, 0));
   for (int i = 0; i < 9; i++) s += texture(shade, vec3(vs.xy + (vec2(i % 3, i / 3) - 1.) * px, vs.z - .0006));
-  s = smoothstep(.35, .65, s / 9.);
+  s = clamp(vs, 0., 1.) == vs ? smoothstep(.35, .65, s / 9.) : 1.;
   vec3 c = mix(tones[vm * 3 + 2], tones[vm * 3 + 1], smoothstep(.2 - w, .2 + w, v));
   c = mix(c, tones[vm * 3], smoothstep(.68 - w, .68 + w, v));
   o = vec4(mix(tones[vm * 3 + 2], c, s), 1.);
 }`;
 const SHADE_VS = `#version 300 es
-layout(location=0) in vec3 p; uniform mat4 S; void main() { gl_Position = S * vec4(p, 1.); }`;
+layout(location=0) in vec3 p; layout(location=3) in float i; uniform mat4 S; ${PUT}
+void main() { gl_Position = S * vec4(put(p, i), 1.); }`;
 const SHADE_FS = `#version 300 es
 void main() {}`;
 // Lettering is lifted slightly toward the eye so it never sinks into the face it sits on.
 const INK_VS = `#version 300 es
-layout(location=0) in vec3 p; layout(location=2) in float m; uniform mat4 V, P; uniform vec3 tones[48]; out vec3 c;
-void main() { vec4 e = V * vec4(p, 1.); e.xyz *= 1. - min(.02 / length(e.xyz), .5); c = tones[int(m) * 3]; gl_Position = P * e; }`;
+layout(location=0) in vec3 p; layout(location=2) in float m; layout(location=3) in float i;
+uniform mat4 V, P; uniform vec3 tones[48]; out vec3 c; ${PUT}
+void main() { vec4 e = V * vec4(put(p, i), 1.); e.z += .02 * unit; c = tones[int(m) * 3]; gl_Position = P * e; }`;
 const INK_FS = `#version 300 es
 precision highp float; in vec3 c; out vec4 o; void main() { o = vec4(c, 1.); }`;
 // One ribbon per edge. Outlines (one face toward the eye, one away) are heavier than creases, as in the drawing.
 const LINE_VS = `#version 300 es
-layout(location=0) in vec3 a; layout(location=1) in vec3 b; layout(location=2) in vec3 na; layout(location=3) in vec3 nb; layout(location=4) in float kind;
-uniform mat4 V, P; uniform vec3 eye; uniform vec2 size; uniform float near, unitPx; out vec3 q; flat out float g;
-vec4 lift(vec3 e) { return P * vec4(e * (1. - min(.12 / length(e), .5)), 1.); }
+layout(location=0) in vec3 a; layout(location=1) in vec3 b; layout(location=2) in vec3 na; layout(location=3) in vec3 nb; layout(location=4) in float kind; layout(location=5) in float i;
+uniform mat4 V, P; uniform vec3 eye; uniform vec2 size; uniform float unitPx, weight; out vec3 q; flat out float g; ${PUT}
+vec4 lift(vec3 p) { vec4 e = V * vec4(put(p, i), 1.); e.z += .12 * unit; return P * e; }
 void main() {
   gl_Position = vec4(2., 2., 2., 1.); q = vec3(0.); g = 1.;
-  vec3 e = eye - (a + b) * .5; bool fa = dot(na, e) > 0., fb = dot(nb, e) > 0., rim = fa != fb;
+  bool fa = dot(na, eye) > 0., fb = dot(nb, eye) > 0., rim = fa != fb;
   if (kind < 1.5 && ((!fa && !fb) || (kind < .5 && !rim))) return;
-  vec3 u = (V * vec4(a, 1.)).xyz, v = (V * vec4(b, 1.)).xyz;
-  if (u.z > -near && v.z > -near) return;
-  if (u.z > -near) u = mix(v, u, (v.z + near) / (v.z - u.z)); else if (v.z > -near) v = mix(u, v, (u.z + near) / (u.z - v.z));
-  vec4 cu = lift(u), cv = lift(v); vec2 su = cu.xy / cu.w * size * .5, sv = cv.xy / cv.w * size * .5;
+  float full = min(texelFetch(place, ivec2(int(i) * 2, 0), 0).x / unit, 1.); if (full < .02) return;     // put away
+  vec4 cu = lift(a), cv = lift(b); vec2 su = cu.xy * size * .5, sv = cv.xy * size * .5;
   float L = max(length(sv - su), 1e-3); vec2 d = L > .01 ? (sv - su) / L : vec2(1., 0.);
   bool far = gl_VertexID > 1; float side = float(gl_VertexID & 1) * 2. - 1.; vec4 c = far ? cv : cu;
-  float r = clamp((rim && kind < 1.5 ? .085 : .05) * P[1][1] * size.y * .5 / c.w, (rim ? .75 : .5) * unitPx, 2.2 * unitPx), pad = r + 1.;
+  float r = clamp((rim && kind < 1.5 ? .085 : .05) * weight * P[1][1] * size.y * .5, (rim ? .75 : .5) * unitPx, 2.2 * unitPx) * min(full * 2., 1.), pad = r + 1.;
   vec2 s = (far ? sv : su) + d * (far ? pad : -pad) + vec2(-d.y, d.x) * side * pad;
   q = vec3(far ? L + pad : -pad, side * pad, r); g = L;
-  gl_Position = vec4(s / size * 2., c.z / c.w, 1.);              // already divided, so q runs evenly across the screen
+  gl_Position = vec4(s / size * 2., c.z, 1.);
 }`;
 const LINE_FS = `#version 300 es
 precision highp float; in vec3 q; flat in float g; out vec4 o;
@@ -210,7 +223,7 @@ void main() { if (length(vec2(q.x - clamp(q.x, 0., g), q.y)) > q.z) discard; o =
 
 // ---------------------------------------------------------------- GPU
 const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, powerPreference: "high-performance" });
-let gpu = null, model = null;
+let gpu = null, models = null;
 
 function program(vs, fs) {
   const p = gl.createProgram();
@@ -227,68 +240,80 @@ function program(vs, fs) {
     const name = gl.getActiveUniform(p, i).name.replace("[0]", "");
     u[name] = gl.getUniformLocation(p, name);
   }
+  gl.useProgram(p);
+  if (u.shade) gl.uniform1i(u.shade, 0);
+  gl.uniform1i(u.place, 1);
   return { p, u };
+}
+
+function buffer(kind, data) {
+  gl.bindBuffer(kind, gl.createBuffer());
+  gl.bufferData(kind, data, gl.STATIC_DRAW);
 }
 
 function upload(stream) {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  const attr = (loc, data, size, type, norm) => {
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  [[stream.pos, 3, gl.FLOAT], [stream.nrm, 3, gl.FLOAT], [stream.mat, 1, gl.UNSIGNED_BYTE], [stream.piece, 1, gl.UNSIGNED_SHORT]].forEach(([data, size, type], loc) => {
+    buffer(gl.ARRAY_BUFFER, data);
     gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, size, type, norm, 0, 0);
-  };
-  attr(0, stream.pos, 3, gl.FLOAT, false);
-  attr(1, stream.nrm, 3, gl.FLOAT, false);
-  attr(2, stream.mat, 1, gl.UNSIGNED_BYTE, false);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, stream.idx, gl.STATIC_DRAW);
+    gl.vertexAttribPointer(loc, size, type, false, 0, 0);
+  });
+  buffer(gl.ELEMENT_ARRAY_BUFFER, stream.idx);
   return { vao, count: stream.idx.length };
 }
 
-function uploadEdges(data, count) {
+function uploadEdges(data) {
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36], [4, 1, 48]].forEach(([loc, size, at]) => {
+  buffer(gl.ARRAY_BUFFER, data);
+  [[0, 3, 0], [1, 3, 12], [2, 3, 24], [3, 3, 36], [4, 1, 48], [5, 1, 52]].forEach(([loc, size, at]) => {
     gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 52, at);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 56, at);
     gl.vertexAttribDivisor(loc, 1);
   });
-  return { vao, count };
+  return { vao, count: data.length / 14 };
+}
+
+function texture(target, format, w, h, params) {
+  const tex = gl.createTexture();
+  gl.bindTexture(target, tex);
+  gl.texStorage2D(target, 1, format, w, h);
+  for (const [k, v] of Object.entries({ MIN_FILTER: gl.NEAREST, MAG_FILTER: gl.NEAREST, WRAP_S: gl.CLAMP_TO_EDGE, WRAP_T: gl.CLAMP_TO_EDGE, ...params })) gl.texParameteri(target, gl["TEXTURE_" + k], v);
+  return tex;
 }
 
 function setup() {
   const g = { solid: program(SOLID_VS, SOLID_FS), shade: program(SHADE_VS, SHADE_FS), ink: program(INK_VS, INK_FS), line: program(LINE_VS, LINE_FS) };
-  g.solidMesh = upload(model.solid); g.inkMesh = upload(model.ink); g.lines = uploadEdges(model.edges, model.edgeCount);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(1, 1, 1, 1);
-
-  // the sun never moves, so its shadows are drawn once
-  const N = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)), tex = gl.createTexture(), fb = gl.createFramebuffer();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, N, N);
-  for (const [k, v] of [["MIN_FILTER", gl.LINEAR], ["MAG_FILTER", gl.LINEAR], ["WRAP_S", gl.CLAMP_TO_EDGE], ["WRAP_T", gl.CLAMP_TO_EDGE],
-    ["COMPARE_MODE", gl.COMPARE_REF_TO_TEXTURE], ["COMPARE_FUNC", gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, gl["TEXTURE_" + k], v);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
-  gl.viewport(0, 0, N, N); gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.useProgram(g.shade.p); gl.uniformMatrix4fv(g.shade.u.S, false, model.sunMatrix);
-  gl.bindVertexArray(g.solidMesh.vao); gl.drawElements(gl.TRIANGLES, g.solidMesh.count, gl.UNSIGNED_INT, 0);
+  g.models = Object.values(models).map(m => ({ m, solid: upload(m.solid), ink: upload(m.ink), lines: uploadEdges(m.edges), place: texture(gl.TEXTURE_2D, gl.RGBA32F, m.pieces.length * 2, 1) }));
+  g.N = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)); g.fb = gl.createFramebuffer();
+  g.shadow = texture(gl.TEXTURE_2D, gl.DEPTH_COMPONENT24, g.N, g.N, { MIN_FILTER: gl.LINEAR, MAG_FILTER: gl.LINEAR, COMPARE_MODE: gl.COMPARE_REF_TO_TEXTURE, COMPARE_FUNC: gl.LEQUAL });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, g.fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, g.shadow, 0);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-
-  for (const q of [g.solid, g.ink]) { gl.useProgram(q.p); gl.uniform3fv(q.u.tones, model.palette); }
-  gl.useProgram(g.solid.p);
-  gl.uniform3fv(g.solid.u.sun, SUN); gl.uniform1i(g.solid.u.shade, 0); gl.uniformMatrix4fv(g.solid.u.S, false, model.sunMatrix);
+  gl.useProgram(g.solid.p); gl.uniform3fv(g.solid.u.sun, SUN);
   return g;
 }
 
-/** Turn the parsed model into typed arrays and work out its size, sun and overview. */
-function prepare(raw) {
-  const pack = s => ({ pos: new Float32Array(s.pos), nrm: new Float32Array(s.nrm), mat: new Uint8Array(s.mat), idx: new Uint32Array(s.idx) });
-  const m = { solid: pack(raw.solid), ink: pack(raw.ink), boxes: raw.boxes, edgeCount: raw.edges.length, edges: new Float32Array(raw.edges.length * 13) };
-  raw.edges.forEach((e, i) => m.edges.set([...e[0], ...e[1], ...e[2], ...e[3], e[4]], i * 13));
+// ---------------------------------------------------------------- the two models
+const PITCH = -Math.atan(Math.SQRT1_2), YAW = Math.PI / 4;              // the drawing's true isometric angle; it never changes
+const ISO = (() => {
+  const f = [-Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), -Math.cos(YAW) * Math.cos(PITCH)], r = [Math.cos(YAW), 0, -Math.sin(YAW)];
+  return { f, r, u: cross(r, f) };
+})();
+const SUNWARD = (() => { const f = SUN.map(c => -c), r = unit(cross(f, [0, 1, 0])); return [r, cross(r, f), f]; })();
+
+const emptyBox = () => [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+const grow = (box, lo, hi) => { for (let k = 0; k < 3; k++) { box[0][k] = Math.min(box[0][k], lo[k]); box[1][k] = Math.max(box[1][k], hi[k]); } };
+const middle = box => box[0].map((c, k) => (c + box[1][k]) / 2);
+const mixBox = (a, b, t) => a.map((p, i) => p.map((c, k) => mix(c, b[i][k], t)));
+
+/** Turn a parsed model into typed arrays and work out its size, sun and frame. It sits in the backend's space at scale and shift. */
+function prepare(raw, scale, shift) {
+  const pack = s => ({ pos: new Float32Array(s.pos), nrm: new Float32Array(s.nrm), mat: new Uint8Array(s.mat), piece: new Uint16Array(s.piece), idx: new Uint32Array(s.idx) });
+  const m = { scale, shift, tones: raw.tones, names: raw.names, pieces: raw.pieces, solid: pack(raw.solid), ink: pack(raw.ink), edges: new Float32Array(raw.edges.length * 14) };
+  raw.edges.forEach((e, i) => m.edges.set([...e[0], ...e[1], ...e[2], ...e[3], e[4], e[5]], i * 14));
   if (raw.tones.length > 16) throw new Error("more than 16 materials");
   m.palette = new Float32Array(16 * 9);
   raw.tones.forEach((t, i) => t.forEach((h, k) => [1, 3, 5].forEach((at, c) => { m.palette[i * 9 + k * 3 + c] = parseInt(h.slice(at, at + 2), 16) / 255; })));
@@ -299,185 +324,253 @@ function prepare(raw) {
       const d = s.pos[i] * axis[0] + s.pos[i + 1] * axis[1] + s.pos[i + 2] * axis[2];
       if (d < lo) lo = d; if (d > hi) hi = d;
     }
-    return [lo, hi];
+    return [lo, hi].map(d => d * scale + dot(axis, shift));
   };
-  const box = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => span(a, [m.solid, m.ink]));
-  m.box = box;
-  m.center = box.map(s => (s[0] + s[1]) / 2);
-  m.radius = len(box.map(s => (s[1] - s[0]) / 2)) + 1;
-  const o = orient(ISO.yaw, ISO.pitch);
-  m.frame = { x: span(o.r, [m.solid, m.ink]), y: span(o.u, [m.solid, m.ink]) };
-  const f = SUN.map(c => -c), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), X = span(r, [m.solid]), Y = span(u, [m.solid]), Z = span(f, [m.solid]);
-  const k = (s, pad) => [2 / (s[1] - s[0] + pad), -(s[1] + s[0]) / (s[1] - s[0] + pad)], [x, dx] = k(X, 1), [y, dy] = k(Y, 1), [z, dz] = k(Z, 1);
-  m.sunMatrix = new Float32Array([r[0] * x, u[0] * y, f[0] * z, 0, r[1] * x, u[1] * y, f[1] * z, 0, r[2] * x, u[2] * y, f[2] * z, 0, dx, dy, dz, 1]);
+  const all = [m.solid, m.ink];
+  m.frame = { x: span(ISO.r, all), y: span(ISO.u, all) };
+  m.depth = span(ISO.f, all);
+  const cells = new Map(), cell = 1.2 * scale;                       // the drawing's outline, coarsely, to keep page text off it
+  for (const s of all) for (let i = 0; i < s.idx.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => { const v = s.idx[i + k] * 3, p = [s.pos[v], s.pos[v + 1], s.pos[v + 2]].map((c, j) => c * scale + shift[j]); return [dot(ISO.r, p), dot(ISO.u, p)]; });
+    const n = Math.ceil(Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1]), Math.hypot(b[0] - c[0], b[1] - c[1])) / cell);
+    for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) {
+      const x = Math.round((a[0] + ((b[0] - a[0]) * u + (c[0] - a[0]) * v) / (n || 1)) / cell), y = Math.round((a[1] + ((b[1] - a[1]) * u + (c[1] - a[1]) * v) / (n || 1)) / cell);
+      cells.set(x * 1e4 + y, [x * cell, y * cell]);
+    }
+  }
+  m.outline = [...cells.values()];
+  m.sun = SUNWARD.map(a => span(a, [m.solid]));
+
+  const place = p => p.map((c, k) => c * scale + shift[k]), groups = m.groups = new Map(), parts = new Map();
+  for (const p of m.pieces) {
+    p.box = p.box.map(place);
+    if (!groups.has(p.group)) groups.set(p.group, { box: emptyBox(), names: new Set() });
+    if (!parts.has(p.part)) parts.set(p.part, emptyBox());
+    const g = groups.get(p.group);
+    g.names.add(p.name);
+    if (p.solid || p.part === p.group) { grow(g.box, ...p.box); grow(parts.get(p.part), ...p.box); }
+  }
+  for (const p of m.pieces) { p.on = groups.get(p.group); p.seat = parts.get(p.part); }
+  m.find = name => m.pieces.find(p => p.name === name);
+  m.place = new Float32Array(m.pieces.length * 8);
   return m;
 }
 
-// ---------------------------------------------------------------- camera
-const ISO = { yaw: Math.PI / 4, pitch: -Math.atan(Math.SQRT1_2) };       // the drawing's true isometric angle
-const FAR_FOV = 3 * Math.PI / 180, FLY_FOV = 60 * Math.PI / 180, MAX_PITCH = 89 * Math.PI / 180;
-const cam = { pos: [0, 0, 0], yaw: ISO.yaw, pitch: ISO.pitch, fov: FAR_FOV, vel: [0, 0, 0], speed: 16, mode: "overview", scale: 1 };
-window.viewer = cam;
-const keys = new Set();
-const zoom = { left: 0, at: null, from: null, time: 0 };             // zoom still to do, and the point it closes in on
-let cursor = null, move = null, dirty = true, last = 0, slow = 0;
+/** Fit the inside of %harness under its box in the backend, and pair up what both drawings show. */
+function join(backend, harness) {
+  const box = rawBox(backend, "%harness"), tray = rawBox(harness, "%harness");
+  const scale = Math.min(...[0, 2].map(k => (box[1][k] - box[0][k]) / (tray[1][k] - tray[0][k]))), a = middle(box), b = middle(tray);
+  const outer = prepare(backend, 1, [0, 0, 0]);
+  const inner = prepare(harness, scale, [a[0] - b[0] * scale, box[0][1] - tray[0][1] * scale, a[2] - b[2] * scale]);
+  const lid = outer.lid = outer.find("%harness"), floor = inner.find("%harness"), deck = "Sato's node plinth";
+  const within = (p, q) => [0, 2].every(k => p[0][k] > q[0][k] - .02 && p[1][k] < q[1][k] + .02);
 
-function orient(yaw, pitch) {                                      // yaw 0 looks along -Z; positive turns left
-  const f = [-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
-  const r = [Math.cos(yaw), 0, -Math.sin(yaw)];
-  return { f, r, u: cross(r, f) };
+  for (const p of outer.pieces) if (p.group === lid.group || (within(p.on.box, lid.box) && p.on.box[0][1] > lid.box[0][1] + 1)) p.lid = true;
+  const same = { "Another node plinth": "Another agent plinth", "Client Claude": "Connected box" };
+  const inside = g => within([middle(g.box), middle(g.box)], floor.box) && g.box[0][1] > floor.box[0][1] - .01;
+  for (const g of inner.groups.values()) for (const name of inside(g) ? [] : g.names) {
+    const twin = !/^(Meeting|T |Web )/.test(name) && outer.find(same[name] || name);
+    if (twin) { g.from = twin.on.box; twin.on.twin = true; break; }
+  }
+  outer.deck = outer.find(deck).box; inner.deck = inner.find(deck).box;
+  for (const p of outer.pieces) p.floor = p.seat === outer.find(deck).seat;
+  for (const p of inner.pieces) {
+    if (p.name === "T SATO'S NODE") { const twin = outer.find(p.name); p.from = twin.box; twin.twin = true; }   // the node's name moves as one word
+    else p.floor = p.seat === inner.find(deck).seat && p.name !== deck && !p.name.startsWith("Meeting");
+    p.inside = inside(p.on);
+  }
+  inner.floor = floor.box[1][1];
+  return { backend: outer, harness: inner };
+}
+const rawBox = (raw, name) => raw.pieces.find(p => p.name === name).box;
+
+/**
+ * Put every piece where it belongs. open runs from 0, the backend, to 1, the inside of %harness. far runs from 1 to 0 with the camera,
+ * so what both drawings share travels in a straight line across the screen. lift raises the box a little under the cursor.
+ */
+function arrange(open, far, lift) {
+  const { backend: B, harness: H } = models, home = middle(B.lid.box), deck = mixBox(H.deck, B.deck, far);
+  const set = (m, i, p, s, o) => { const at = i * 8; for (let k = 0; k < 3; k++) { m.place[at + k] = s[k] * m.scale; m.place[at + 4 + k] = m.shift[k] * s[k] + o[k]; } };
+  const about = (c, s, d = [0, 0, 0]) => [[s, s, s], c.map((v, k) => v * (1 - s) + d[k])];
+  const onto = (a, b) => { const s = [0, 1, 2].map(k => a[1][k] - a[0][k] > 1e-3 ? (b[1][k] - b[0][k]) / (a[1][k] - a[0][k]) : 1); return [s, s.map((v, k) => b[0][k] - a[0][k] * v)]; };
+  const foot = b => { const c = middle(b); c[1] = b[0][1]; return c; }, gone = [[0, 0, 0], [0, 0, 0]];
+
+  B.pieces.forEach((p, i) => {
+    let to = about(home, 1);
+    if (p.lid) to = open < .75 ? about(home, 1, [0, .7 * lift + 26 * (open / .75) ** 2.2, 0]) : gone;
+    else if (open > 0) {
+      const c = foot(p.on.box), away = [c[0] - home[0], 0, c[2] - home[2]], out = ramp(0, .6, open);
+      if (p.floor) {                                                 // traces and lettering stay on the node as it changes
+        const [s, o] = onto(B.deck, deck), k = p.solid ? 0 : 1 - ramp(.02, .2, open), at = middle(p.box).map((v, k) => v * s[k] + o[k]);
+        to = p.twin || k === 0 ? gone : [s.map(v => v * k), o.map((v, j) => v * k + at[j] * (1 - k))];
+      } else to = p.on.twin || open > .6 ? gone : about(c, 1 - ramp(.12, .6, open), unit(away).map(v => v * 14 * out));
+    }
+    set(B, i, p, ...to);
+  });
+  H.pieces.forEach((p, i) => {
+    const c = foot(p.on.box), near = Math.hypot(c[0] - home[0], c[2] - home[2]) / 12;
+    let to = about(home, 1);
+    if (open < 1) {
+      if (p.from) to = onto(p.box, mixBox(p.box, p.from, far));
+      else if (p.on.from) to = onto(p.on.box, mixBox(p.on.box, p.on.from, far));
+      else if (p.inside) to = about(home, 1, [0, Math.max(0, p.seat[0][1] - H.floor) * 1.1 * Math.sin(Math.PI * ramp(.2, 1, open)), 0]);
+      else to = about(p.floor ? middle(p.box) : c, ramp(.45 + .3 * Math.min(near, 1), .7 + .3 * Math.min(near, 1), open));
+    }
+    set(H, i, p, ...to);
+  });
 }
 
-/** The overview is a very long lens, close enough to isometric; t = 1 is the same view through the flying lens. */
-function overview(t) {
-  const W = canvas.clientWidth, H = canvas.clientHeight, { x, y } = model.frame, w = x[1] - x[0], h = y[1] - y[0], tall = W < 761 || W < H, square = W / H <= 1.6;
-  const m = Math.min(W, H) * .045, top = tall ? $("intro").getBoundingClientRect().bottom + 12 : m;
-  const bottom = tall || square ? H - $("legend").getBoundingClientRect().top + 12 : m, left = tall || square ? m : W * .1;
-  const roomy = Math.max(H - top - (bottom < H ? bottom : m), H * .3), px = Math.max(w / (W - left - m), h / roomy);
-  const cx = tall ? W / 2 : W - m - w / px / 2, cy = top + roomy / 2, o = orient(ISO.yaw, ISO.pitch);
-  const at = [0, 1, 2].map(k => o.r[k] * ((x[0] + x[1]) / 2 + (W / 2 - cx) * px) + o.u[k] * ((y[0] + y[1]) / 2 + (cy - H / 2) * px) + o.f[k] * dot(model.center, o.f));
-  const half = H * px / 2 * mix(1, .95, t), fov = mix(FAR_FOV, FLY_FOV, t);
-  return { pos: madd(at, o.f, -half / Math.tan(fov / 2)), yaw: ISO.yaw, pitch: ISO.pitch, fov };
+// ---------------------------------------------------------------- the view: where its center is on the drawing's plane, and drawing units per pixel
+const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1 };
+window.viewer = view;
+let place = "backend", move = null, refocus = false, zoom = 0, anchor = null, over = false, dirty = true, posed = "", last = 0, slow = 0;
+
+const fits = {};
+/** The whole of one drawing, as large as it goes beside or below its title and above its key without touching any text. */
+function fit(name) {
+  if (fits[name]) return fits[name];
+  const W = canvas.clientWidth, H = canvas.clientHeight, { x, y } = models[name].frame, w = x[1] - x[0], h = y[1] - y[0], tall = W < 761 || W < H, square = W / H <= 1.6;
+  const m = Math.min(W, H) * .045, box = $(`.intro.${name}`), key = $(`.legend.${name}`), top = tall ? box.offsetTop + box.offsetHeight + 12 : m;
+  const bottom = (tall || square) && key.offsetHeight ? H - key.offsetTop + 12 : m, left = tall || square ? m : W * .1;
+  const roomy = Math.max(H - top - bottom, H * .3), wide = W - left - m, first = Math.max(w / wide, h / roomy);
+  const button = box.querySelector("button"), text = [...box.querySelectorAll("h1, p"), key, $(`.source.${name}`)].filter(el => el.offsetHeight).map(el => {
+    const range = document.createRange(); range.selectNodeContents(el);
+    const b = range.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom];
+  });
+  text.push([box.offsetLeft + button.offsetLeft, box.offsetTop + button.offsetTop, box.offsetLeft + button.offsetLeft + button.offsetWidth, box.offsetTop + button.offsetTop + button.offsetHeight]);
+  const at = (px, i, j) => {
+    const cx = tall ? W / 2 : W - m - w / px / 2 - (wide - w / px) * i, cy = top + roomy / 2 + (roomy - h / px) * j;
+    return { x: (x[0] + x[1]) / 2 + (W / 2 - cx) * px, y: (y[0] + y[1]) / 2 + (cy - H / 2) * px, px };
+  };
+  const clear = v => models[name].outline.every(([a, b]) => {
+    const X = W / 2 + (a - v.x) / v.px, Y = H / 2 - (b - v.y) / v.px;
+    return text.every(t => X < t[0] - 16 || X > t[2] + 16 || Y < t[1] - 16 || Y > t[3] + 16);
+  });
+  for (let px = first; px < first * 1.6; px *= 1.02) for (const i of [0, .25, .5]) for (const j of [0, -.25, .25, -.5, .5]) {
+    const v = at(px, i, j);
+    if (clear(v)) return fits[name] = v;
+  }
+  return fits[name] = at(first, 0, 0);
 }
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-function takeOff() {
-  if (cam.mode !== "overview" || !model) return;
-  cam.mode = "flying"; document.body.classList.add("flying");
-  move = { t: 0, time: calm.matches ? 0 : 1.3, at: t => overview(ease(t)) };
+/** Keep the view inside the whole drawing. */
+function settle() {
+  const all = fit(place);
+  view.px = clamp(view.px, all.px / 10, all.px);
+  const room = (all.px - view.px) / 2, X = room * canvas.clientWidth, Y = room * canvas.clientHeight;
+  view.x = clamp(view.x, all.x - X, all.x + X); view.y = clamp(view.y, all.y - Y, all.y + Y);
+  body.classList.toggle("zoomed", view.px < all.px * .97);
   dirty = true;
 }
-function goHome() {
-  if (cam.mode !== "flying" || !model) return;
-  cam.mode = "overview"; cam.vel = [0, 0, 0]; zoom.left = 0; zoom.from = null; keys.clear();
-  document.body.classList.remove("flying");
-  const from = { ...cam }, near = overview(1), turn = ((ISO.yaw - from.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
-  move = { t: 0, time: calm.matches ? 0 : 1.9, at: t => {
-    if (t >= .5) return overview(1 - ease(t * 2 - 1));
-    const e = ease(t * 2);
-    return { pos: from.pos.map((c, k) => mix(c, near.pos[k], e)), yaw: from.yaw + turn * e, pitch: mix(from.pitch, ISO.pitch, e), fov: mix(from.fov, near.fov, e) };
+const toPage = p => [canvas.clientWidth / 2 + (dot(ISO.r, p) - view.x) / view.px, canvas.clientHeight / 2 - (dot(ISO.u, p) - view.y) / view.px];
+const scaleAt = (x, y, by) => {
+  const was = view.px, all = fit(place).px;
+  view.px = clamp(was * by, all / 10, all);
+  view.x += (x - canvas.clientWidth / 2) * (was - view.px); view.y -= (y - canvas.clientHeight / 2) * (was - view.px);
+  settle();
+};
+const pan = (dx, dy) => { view.x -= dx * view.px; view.y += dy * view.px; settle(); };
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+/** Glide to a view of either drawing. Between them, the box opens or closes on the way, and can turn back at any point. */
+function glide(name, to, time) {
+  const from = { ...view }, open = name === "harness" ? 1 : 0, far = 1 - open;
+  place = name; zoom = 0; hover(false);
+  if (from.open !== open) { body.dataset.view = ""; body.classList.remove("zoomed"); }
+  move = { t: 0, time: calm.matches ? 0 : time, at: t => {
+    const e = ease(t), end = to(), px = t === 1 ? end.px : from.px * (end.px / from.px) ** e, left = t === 1 ? 0 : Math.abs(from.px / end.px - 1) < .02 ? 1 - e : (px - end.px) / (from.px - end.px);
+    Object.assign(view, { px, x: mix(end.x, from.x, left), y: mix(end.y, from.y, left), open: t === 1 ? open : mix(from.open, open, t), far: mix(far, from.far, left), thin: mix(from.thin, open, e) });
   } };
   dirty = true;
 }
-
-function look(dx, dy) {
-  if (cam.mode !== "flying" || move) return;
-  cam.yaw -= dx; cam.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, cam.pitch - dy));
-  dirty = true;
+function go(name, record = true) {
+  if (!models || place === name) return;
+  const title = $(`.${name} h1`).textContent;
+  refocus ||= document.activeElement?.tagName === "BUTTON";               // the button that was pressed is about to go
+  glide(name, () => fit(name), 2 * Math.max(.5, Math.abs((name === "harness" ? 1 : 0) - view.open)));
+  if (record) history.pushState(null, "", name === "harness" ? "#harness" : location.pathname + location.search);
+  document.title = title; canvas.setAttribute("aria-label", `${title}. ${canvas.getAttribute("aria-label").replace(/^.*?(?=Isometric)/, "")}`);
 }
-
-/** Slide along plain boxes instead of entering them. */
-function collide(p) {
-  for (const [lo, hi] of model.boxes) {
-    const pad = .35, out = [0, 1, 2].map(k => p[k] - lo[k] < hi[k] - p[k] ? [lo[k] - pad - p[k], k] : [hi[k] + pad - p[k], k]);
-    if (p.every((c, k) => c > lo[k] - pad && c < hi[k] + pad)) {
-      const [d, k] = out.reduce((a, b) => Math.abs(a[0]) < Math.abs(b[0]) ? a : b);
-      p[k] += d;
-    }
-  }
-}
-
-function settle() {
-  collide(cam.pos);
-  const away = sub(cam.pos, model.center), limit = model.radius * 2.5;
-  if (len(away) > limit) cam.pos = madd(model.center, unit(away), limit);
-  dirty = true;
-}
-
-/** The cursor stops at the window's edge, so holding it there keeps the view turning. */
-function edgeTurn(dt) {
-  if (!cursor) return;
-  const push = (at, size) => { const n = at / size * 2 - 1, e = Math.max(0, Math.abs(n) - .84) / .16; return Math.sign(n) * Math.min(1, e) ** 2; };
-  const x = push(cursor.x, canvas.clientWidth), y = push(cursor.y, canvas.clientHeight);
-  if (!x && !y) cursor.inside = true;                               // only after it has been clear of the edges once
-  else if (cursor.inside) { look(x * 1.8 * dt, y * 1.2 * dt); zoom.from = null; }
-}
-
-/** Where a ray through the window meets a solid, or the floor within the diagram. */
-function cast(x, y) {
-  const W = canvas.clientWidth, H = canvas.clientHeight, k = Math.tan(cam.fov / 2), o = orient(cam.yaw, cam.pitch), p = cam.pos;
-  const d = unit(madd(madd(o.f, o.r, (x / W * 2 - 1) * k * W / H), o.u, (1 - y / H * 2) * k));
-  const { pos, idx } = model.solid, floor = -p[1] / d[1], fx = p[0] + d[0] * floor, fz = p[2] + d[2] * floor, [X, , Z] = model.box;
-  let best = floor > 0 && fx > X[0] && fx < X[1] && fz > Z[0] && fz < Z[1] ? floor : Infinity;
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3, ax = pos[a], ay = pos[a + 1], az = pos[a + 2];
-    const ux = pos[b] - ax, uy = pos[b + 1] - ay, uz = pos[b + 2] - az, vx = pos[c] - ax, vy = pos[c + 1] - ay, vz = pos[c + 2] - az;
-    const hx = d[1] * vz - d[2] * vy, hy = d[2] * vx - d[0] * vz, hz = d[0] * vy - d[1] * vx, det = ux * hx + uy * hy + uz * hz;
-    if (Math.abs(det) < 1e-9) continue;
-    const sx = p[0] - ax, sy = p[1] - ay, sz = p[2] - az, u = (sx * hx + sy * hy + sz * hz) / det;
-    if (u < 0 || u > 1) continue;
-    const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
-    if (v < 0 || u + v > 1) continue;
-    const t = (vx * qx + vy * qy + vz * qz) / det;
-    if (t > 0 && t < best) best = t;
-  }
-  return { d, t: best };
-}
-
-/** The point to zoom on. Over a blank gap, take the distance of the nearest thing around the cursor, so a zoom never flies off past the diagram. */
-function pick(x, y) {
-  let { d, t } = cast(x, y);
-  for (const r of [50, 120, 240]) {
-    if (t < Infinity) break;
-    for (let a = 0; a < 8; a++) t = Math.min(t, cast(x + r * Math.cos(a * Math.PI / 4), y + r * Math.sin(a * Math.PI / 4)).t);
-  }
-  return { hit: t < Infinity, at: madd(cam.pos, d, t < Infinity ? t : 25) };
-}
-
-/** Scale the distance to the picked point, so it stays under the cursor and every notch feels the same. */
-function zoomStep(dt) {
-  if (Math.abs(zoom.left) < 1e-3) { zoom.left = 0; return; }
-  const part = zoom.left * (1 - Math.exp(-14 * dt)), arm = sub(cam.pos, zoom.at), d = len(arm);
-  zoom.left -= part;
-  cam.pos = madd(zoom.at, arm, Math.max(d * Math.exp(part), Math.min(d, 1.5)) / d);
-  settle();
-}
+const showAll = () => { if (body.classList.contains("zoomed") && !move) glide(place, () => fit(place), .5); };
 
 function step(dt) {
   if (move) {
     move.t = move.time ? Math.min(1, move.t + dt / move.time) : 1;
-    Object.assign(cam, move.at(move.t));
-    if (move.t === 1) move = null;
-    return dirty = true;
+    move.at(move.t);
+    const shown = view.open > .8 && place === "harness" ? "harness" : view.open < .2 && place === "backend" ? "backend" : body.dataset.view;
+    if (shown !== body.dataset.view) body.dataset.view = shown;
+    if (move.t === 1) {
+      move = null; settle();
+      if (refocus) $(place === "harness" ? "#back" : "#open").focus({ preventScroll: true });
+      refocus = false;
+    }
+    dirty = true;
+  } else if (Math.abs(zoom) > 1e-3) {
+    const part = zoom * (1 - Math.exp(-14 * dt));
+    zoom -= part;
+    scaleAt(...anchor, Math.exp(part));
   }
-  if (cam.mode === "overview") { if (dirty) Object.assign(cam, overview(0)); return; }
-  const on = (...c) => c.some(k => keys.has(k)) ? 1 : 0, turn = 1.5 * dt;
-  const tx = on("ArrowRight") - on("ArrowLeft"), ty = on("ArrowDown") - on("ArrowUp");
-  if (tx || ty) { look(tx * turn, ty * turn); zoom.from = null; }
-  edgeTurn(dt); zoomStep(dt);
-  const o = orient(cam.yaw, cam.pitch), side = on("KeyD") - on("KeyA"), ahead = on("KeyW") - on("KeyS"), lift = on("KeyE", "Space") - on("KeyQ", "KeyC");
-  let want = [0, 1, 2].map(k => o.f[k] * ahead + o.r[k] * side + (k === 1 ? lift : 0));
-  const l = len(want);
-  if (l > 0) want = want.map(c => c / l * cam.speed * (on("ShiftLeft", "ShiftRight") ? 3 : 1));
-  const k = 1 - Math.exp(-10 * dt);
-  cam.vel = cam.vel.map((v, i) => mix(v, want[i], k));
-  if (len(cam.vel) < .01) { cam.vel = [0, 0, 0]; return; }
-  zoom.from = null;
-  // short steps, so a fast flight cannot jump through a thin box
-  const parts = Math.ceil(len(cam.vel) * dt / .3);
-  for (let i = 0; i < parts; i++) { cam.pos = madd(cam.pos, cam.vel, dt / parts); settle(); }
+  const want = over && place === "backend" && !move ? 1 : 0;
+  if (view.lift !== want) { view.lift = calm.matches || Math.abs(view.lift - want) < .01 ? want : mix(view.lift, want, 1 - Math.exp(-16 * dt)); dirty = true; }
 }
 
 // ---------------------------------------------------------------- draw
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
-  const best = Math.max(dpr, Math.min(2 * dpr, 2, Math.sqrt(7e6 / (w * h)))), s = Math.max(Math.min(dpr, 1), best * cam.scale);
+  const best = Math.max(dpr, Math.min(2 * dpr, 2, Math.sqrt(7e6 / (w * h)))), s = Math.max(Math.min(dpr, 1), best * view.fine);
   const W = Math.round(w * s), H = Math.round(h * s);
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; dirty = true; }
   return s;
 }
 
+const shown = () => gpu.models.filter(({ m }) => view.open === (m === models.backend ? 0 : 1) || (view.open > 0 && view.open < 1));
+function useModel(q, g) {
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.place);
+  gl.uniform1f(q.u.unit, g.m.scale);
+  if (q.u.tones) gl.uniform3fv(q.u.tones, g.m.palette);
+}
+
+/** Move the pieces and cast their shadows again. Only needed while something moves. */
+function pose() {
+  arrange(view.open, view.far, view.lift);
+  const [X, Y, Z] = models.harness.sun.map((s, i) => s.map((v, k) => mix(v, models.backend.sun[i][k], view.far))), [r, u, f] = SUNWARD, pad = mix(models.harness.scale, 1, view.far);
+  const k = s => [2 / (s[1] - s[0] + pad), -(s[1] + s[0]) / (s[1] - s[0] + pad)], [x, dx] = k(X), [y, dy] = k(Y), [z, dz] = k(Z);
+  const S = new Float32Array([r[0] * x, u[0] * y, f[0] * z, 0, r[1] * x, u[1] * y, f[1] * z, 0, r[2] * x, u[2] * y, f[2] * z, 0, dx, dy, dz, 1]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.fb); gl.viewport(0, 0, gpu.N, gpu.N); gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.useProgram(gpu.shade.p); gl.uniformMatrix4fv(gpu.shade.u.S, false, S);
+  for (const g of shown()) {
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.place);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.m.pieces.length * 2, 1, gl.RGBA, gl.FLOAT, g.m.place);
+    useModel(gpu.shade, g);
+    gl.bindVertexArray(g.solid.vao); gl.drawElements(gl.TRIANGLES, g.solid.count, gl.UNSIGNED_INT, 0);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.useProgram(gpu.solid.p); gl.uniformMatrix4fv(gpu.solid.u.S, false, S);
+}
+
 function draw(unitPx) {
-  const W = canvas.width, H = canvas.height, o = orient(cam.yaw, cam.pitch), d = len(sub(cam.pos, model.center));
-  const near = Math.max(.1, d - model.radius), far = d + model.radius, f = 1 / Math.tan(cam.fov / 2);
-  const P = new Float32Array([f * H / W, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
-  const V = viewMatrix(o.r, o.u, o.f, cam.pos);
+  const W = canvas.width, H = canvas.height, { r, u, f } = ISO, still = view.open === 1 ? models.harness : models.backend, pad = view.open === 1 ? 1 : 20;
+  const near = still.depth[0] - pad, far = still.depth[1] + pad, w = canvas.clientWidth * view.px / 2, h = canvas.clientHeight * view.px / 2;
+  const V = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -view.x, -view.y, near, 1]);
+  const P = new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (far - near), 0, 0, 0, -1, 1]);
   gl.viewport(0, 0, W, H); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  for (const q of [gpu.solid, gpu.ink, gpu.line]) { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.V, false, V); gl.uniformMatrix4fv(q.u.P, false, P); }
-  gl.uniform3fv(gpu.line.u.eye, cam.pos); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.near, near); gl.uniform1f(gpu.line.u.unitPx, unitPx);
-  gl.bindVertexArray(gpu.lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, gpu.lines.count);
-  gl.useProgram(gpu.solid.p); gl.bindVertexArray(gpu.solidMesh.vao); gl.drawElements(gl.TRIANGLES, gpu.solidMesh.count, gl.UNSIGNED_INT, 0);
-  gl.useProgram(gpu.ink.p); gl.bindVertexArray(gpu.inkMesh.vao); gl.drawElements(gl.TRIANGLES, gpu.inkMesh.count, gl.UNSIGNED_INT, 0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpu.shadow);
+  const list = shown(), use = q => { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.V, false, V); gl.uniformMatrix4fv(q.u.P, false, P); };
+  use(gpu.line);
+  gl.uniform3f(gpu.line.u.eye, -f[0], -f[1], -f[2]); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.unitPx, unitPx); gl.uniform1f(gpu.line.u.weight, models.harness.scale ** view.thin);
+  for (const g of list) { useModel(gpu.line, g); gl.bindVertexArray(g.lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.lines.count); }
+  for (const kind of ["solid", "ink"]) {
+    use(gpu[kind]);
+    for (const g of list) { useModel(gpu[kind], g); gl.bindVertexArray(g[kind].vao); gl.drawElements(gl.TRIANGLES, g[kind].count, gl.UNSIGNED_INT, 0); }
+  }
+}
+
+/** The plus sign stays on the right face of the %harness box. */
+function movePin() {
+  const [lo, hi] = models.backend.lid.box, [x, y] = toPage([hi[0], (lo[1] + hi[1]) / 2 + .7 * view.lift, (lo[2] + hi[2]) / 2]);
+  pin.style.setProperty("--size", clamp(2.5 / view.px, 13, 30) + "px");
+  pin.style.transform = `translate(${x}px, ${y}px)`;
 }
 
 function frame(now) {
@@ -486,72 +579,112 @@ function frame(now) {
   if (!gpu) return;
   step(Math.min(gap / 1000, .05));
   const s = resize();
-  if (!dirty) { slow = 0; return; }
+  if (!dirty) {
+    slow = 0;
+    if (view.fine < 1) { view.fine = 1; dirty = true; }                  // still again, so draw it at its best
+    return;
+  }
   dirty = false;
-  draw(s);
+  const key = [view.open, view.far, view.lift].join();
+  if (key !== posed) { posed = key; pose(); }
+  draw(s); movePin();
   // drop the resolution if this computer cannot keep up
   slow = gap > 28 && gap < 250 ? slow + 1 : 0;
-  if (slow > 30 && cam.scale > .5) { cam.scale *= .8; slow = 0; }
+  if (slow > 12 && view.fine > .5) { view.fine *= .8; slow = 0; }
 }
 
 // ---------------------------------------------------------------- controls
-const FLY_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "KeyE", "KeyQ", "KeyC", "Space", "ShiftLeft", "ShiftRight", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-function start() { canvas.focus({ preventScroll: true }); takeOff(); }
-$("fly").addEventListener("click", start);
-canvas.addEventListener("click", start);
-addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (FLY_KEYS.has(e.code)) {
-    if (e.target === $("fly") && e.code === "Space") return;        // Space still presses the button
-    if (!e.code.startsWith("Shift")) { e.preventDefault(); takeOff(); }
-    if (cam.mode === "flying") keys.add(e.code);
-  } else if (e.code === "KeyR" || e.code === "Escape") goHome();
-  else if (e.code === "KeyH") document.body.classList.toggle("bare");
+/** Whether a point on the page is on the %harness box, or near enough for a finger. A box seen at an angle is where three bands cross. */
+function onBox(x, y, slack) {
+  const [lo, hi] = models.backend.lid.box, c = toPage(middle([lo, hi])), sides = [0, 1, 2].map(k => { const p = middle([lo, hi]); p[k] = hi[k]; const q = toPage(p); return [q[0] - c[0], q[1] - c[1]]; });
+  const area = (a, b) => a[0] * b[1] - a[1] * b[0], at = [x - c[0], y - c[1]];
+  return sides.every(a => Math.abs(area(at, a)) <= sides.reduce((s, b) => s + Math.abs(area(b, a)), 0) + slack * Math.hypot(...a));
+}
+function hover(on) { if (over !== on) { over = on; body.classList.toggle("over", on); dirty = true; } }
+
+const touches = new Map();
+let press = null;
+canvas.addEventListener("pointerdown", e => {
+  if (!models || move || e.button) return;
+  canvas.setPointerCapture(e.pointerId);
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+  press = touches.size === 1 ? { x: e.clientX, y: e.clientY, moved: false } : { moved: true };
+  zoom = 0;
 });
-addEventListener("keyup", e => keys.delete(e.code));
-const release = () => { keys.clear(); cursor = null; };
-addEventListener("blur", release);
-document.addEventListener("visibilitychange", release);
-canvas.addEventListener("pointerleave", () => { cursor = null; });
-canvas.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") cursor = null; });
 canvas.addEventListener("pointermove", e => {
-  const was = cursor, mouse = e.pointerType === "mouse";
-  cursor = { x: e.clientX, y: e.clientY, inside: mouse && !!was?.inside };
-  if (was) look((cursor.x - was.x) * .0022, (cursor.y - was.y) * .0022);
+  if (!models || move) return;
+  const was = touches.get(e.pointerId), now = [e.clientX, e.clientY];
+  if (!was) return hover(e.pointerType === "mouse" && place === "backend" && onBox(...now, 2));
+  if (!press.moved && Math.hypot(now[0] - press.x, now[1] - press.y) < 6) return;
+  press.moved = true; hover(false);
+  const other = [...touches].find(([id]) => id !== e.pointerId)?.[1];
+  touches.set(e.pointerId, now);
+  if (other) {
+    const gap = p => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
+    scaleAt((was[0] + other[0]) / 2, (was[1] + other[1]) / 2, gap(was) / gap(now));
+    pan((now[0] - was[0]) / 2, (now[1] - was[1]) / 2);
+  } else { body.classList.add("dragging"); pan(now[0] - was[0], now[1] - was[1]); }
 });
-canvas.addEventListener("wheel", e => {
+const release = e => {
+  if (!touches.delete(e.pointerId)) return;
+  body.classList.remove("dragging");
+  if (e.type === "pointerup" && !press.moved && place === "backend" && onBox(e.clientX, e.clientY, e.pointerType === "mouse" ? 2 : 14)) go("harness");
+};
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+canvas.addEventListener("pointerleave", () => hover(false));
+canvas.addEventListener("wheel", wheel, { passive: false });
+pin.addEventListener("wheel", wheel, { passive: false });
+pin.addEventListener("pointerenter", () => hover(!move));
+pin.addEventListener("pointerleave", () => hover(false));
+function wheel(e) {
   e.preventDefault();
-  if (cam.mode !== "flying") { if (e.deltaY < 0) start(); return; }
+  if (!models || move) return;
+  const px = e.deltaY * [1, 33, 400][e.deltaMode];
+  anchor = [e.clientX, e.clientY];
+  zoom = clamp(zoom + clamp(px, -240, 240) * (e.ctrlKey ? .01 : .0015), -1.5, 1.5);   // a trackpad pinch arrives as Ctrl + scroll
+}
+pin.addEventListener("click", () => go("harness"));
+$("#open").addEventListener("click", () => go("harness"));
+$("#back").addEventListener("click", () => go("backend"));
+$(".plain", true).forEach(b => b.addEventListener("click", () => { showAll(); b.previousElementSibling.focus({ preventScroll: true }); }));
+addEventListener("popstate", () => go(location.hash === "#harness" ? "harness" : "backend", false));
+addEventListener("keydown", e => {
+  if (!models || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Escape") return body.classList.contains("zoomed") ? showAll() : go("backend");
   if (move) return;
-  const px = e.deltaY * [1, 33, 400][e.deltaMode], now = performance.now();
-  // keep one target until the view moves, so scrolling back out retraces the way in
-  const moved = !zoom.from || Math.hypot(e.clientX - zoom.from[0], e.clientY - zoom.from[1]) > 4;
-  const spent = zoom.at && len(sub(cam.pos, zoom.at)) < 6 && (!zoom.hit || now - zoom.time > 200);
-  if (moved || spent) Object.assign(zoom, pick(e.clientX, e.clientY), { from: [e.clientX, e.clientY] });
-  zoom.time = now;
-  zoom.left = Math.max(-1.5, Math.min(1.5, zoom.left + Math.max(-240, Math.min(240, px)) * (e.ctrlKey ? .01 : .0015)));   // a trackpad pinch arrives as Ctrl + scroll
-}, { passive: false });
-addEventListener("resize", () => { dirty = true; });
+  const side = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[e.key], by = { "+": -.35, "=": -.35, "-": .35, _: .35 }[e.key];
+  if (side) { e.preventDefault(); pan(...side); }
+  if (by) { anchor = [canvas.clientWidth / 2, canvas.clientHeight / 2]; zoom = clamp(zoom + by, -1.5, 1.5); }
+  if (e.key === "0") showAll();
+});
+function measure() {
+  for (const name in fits) delete fits[name];
+  for (const b of $(".buttons", true)) b.style.setProperty("--rise", -b.offsetTop + "px");
+  if (models && !move) { if (!body.classList.contains("zoomed")) Object.assign(view, fit(place)); settle(); }
+}
+addEventListener("resize", measure);
 canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); gpu = null; });
-canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); dirty = true; });
+canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); posed = ""; dirty = true; });
 
 // ---------------------------------------------------------------- start
 (async () => {
-  const fail = text => { $("message").textContent = text; document.body.classList.add("failed"); };
+  const fail = text => { $("#message").textContent = text; body.classList.add("failed"); };
   if (!gl) return fail("This page needs WebGL 2, which this browser has turned off or does not support.");
   try {
-    const raw = readGlb(await unpack());
-    $("key").innerHTML = LEGEND.map(([name, label]) => {
-      const [lit, mid, dark] = raw.tones[raw.names[name]];
+    const made = join(...(await Promise.all(["#glb-backend", "#glb-harness"].map(unpack))).map(readGlb));
+    for (const [name, list] of Object.entries(LEGEND)) $(`.legend.${name} ul`).innerHTML = list.map(([key, label]) => {
+      const [lit, mid, dark] = made[name].tones[made[name].names[key]];
       return `<li><svg viewBox="0 0 18 20" stroke="#111" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M9 1 17 5.5 9 10 1 5.5Z" fill="${lit}"/><path d="M1 5.5 9 10V19L1 14.5Z" fill="${mid}"/><path d="M17 5.5 9 10V19L17 14.5Z" fill="${dark}"/></svg>${label}</li>`;
     }).join("");
-    model = prepare(raw);
-    gpu = setup();
     await document.fonts.ready;
-    $("message").textContent = ""; $("fly").disabled = false;
+    models = made; gpu = setup();
+    if (location.hash === "#harness") { go("harness", false); body.dataset.view = "harness"; move.time = 0; }
+    measure();
+    $("#message").textContent = ""; $("#open").disabled = false; pin.hidden = false;
     requestAnimationFrame(frame);
   } catch (err) {
-    fail("The model could not be drawn: " + err.message);
+    fail("The diagram could not be drawn: " + err.message);
     throw err;
   }
 })();
