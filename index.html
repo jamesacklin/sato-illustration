@@ -21,9 +21,10 @@ canvas:focus-visible { outline: 3px solid #f8733f; outline-offset: -3px; }
 .intro { left: var(--edge); top: var(--edge); }
 .legend { left: var(--edge); bottom: var(--edge); }
 .source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
-body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
+body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, body:not([data-view=post]) .post, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
 h1 { font: 700 clamp(34px, 4.4vw, 68px)/1.05 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
-.request h1 { max-width: 7.5em; }
+.request h1, .post h1 { max-width: 7.5em; }
+.post h1 { text-wrap: balance; }
 .intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
 h1, .intro p { transition: opacity .25s; }
 .zoomed h1, .zoomed .intro p { opacity: 0; }
@@ -43,7 +44,7 @@ h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 ul, ol { list-style: none; padding: 0; }
 .legend li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.75; }
 .legend svg { width: 17px; height: 19px; flex: none; }
-.legend.request { bottom: calc(var(--panel, 0px) + 20px); }
+.legend.over-steps { bottom: calc(var(--panel, 0px) + 20px); }
 .legend .source { position: static; margin-top: 14px; }
 .steps { left: 0; right: 0; bottom: 0; display: flex; padding: 18px var(--edge) 20px; background: #fff; border-top: 1.5px solid var(--ink); pointer-events: auto; }
 .stages { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 300px)); gap: 18px; }
@@ -63,16 +64,17 @@ ul, ol { list-style: none; padding: 0; }
 .picked .number:not([aria-current]) { background: #fff; color: var(--quiet); box-shadow: 0 0 0 1.5px #b4b4af; }
 .number[aria-current] { z-index: 1; }
 .number:hover, .number.hot, .picked .number.hot:not([aria-current]), .step:hover b, .picked .step:not([aria-current]):hover b, .step.hot b { background: #b8451c; color: #fff; }
-body:not([data-view=request]) .number, .coarse .number:not([aria-current]) { opacity: 0; visibility: hidden; }
+.numbers { transition: opacity .3s, visibility .3s; }
+.coarse .number:not([aria-current]) { opacity: 0; visibility: hidden; }
 #say { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #message { inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; }
 #message:empty, .failed button, .failed .legend, .failed .steps { display: none; }
 @media (max-width: 760px) { .source { display: none; } }
-@media (min-width: 761px) and (max-aspect-ratio: 8/5) { .legend:not(.request) ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
+@media (min-width: 761px) and (max-aspect-ratio: 8/5) { .legend:not(.over-steps) ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
 @media (max-width: 1200px) and (max-aspect-ratio: 8/5) { .source { display: none; } }
 @media (max-height: 620px) { .legend, .source { display: none; } }
 @media (min-width: 761px) and (max-height: 620px) { .backend .buttons { max-width: 300px; } }
-@media (max-width: 1199px), (max-height: 779px) { .legend.request { display: none; } }
+@media (max-width: 1199px), (max-height: 779px) { .legend.over-steps { display: none; } }
 @media (max-width: 1099px), (max-height: 620px) {
   .steps { gap: 14px; padding: 14px var(--edge) 14px 0; align-items: center; }
   .stages { display: flex; overflow-x: auto; scrollbar-width: none; padding-left: var(--edge); scroll-padding: 0 var(--edge); }
@@ -109,17 +111,22 @@ body:not([data-view=request]) .number, .coarse .number:not([aria-current]) { opa
 <header class="intro page group">
   <h1>Inside a group</h1>
   <p>How members pass posts to each other through its hosts</p>
-  <div class="buttons"><button id="back-group" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
+  <div class="buttons"><button id="follow-post" type="button">Follow one post</button><button id="back-group" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
+</header>
+<header class="intro page post">
+  <h1>One post in a group</h1>
+  <p>How a friend's post reaches every member</p>
+  <div class="buttons"><button id="up-post" class="plain" type="button">Back to the group</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <section class="legend page backend"><h2>Color key</h2><ul></ul></section>
 <section class="legend page harness"><h2>Color key</h2><ul></ul></section>
-<section class="legend page request"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
+<section class="legend over-steps page request"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <section class="legend page group"><h2>Color key</h2><ul></ul></section>
-<div id="numbers"></div>
-<nav class="steps page request" aria-label="Steps"><ol class="stages"></ol><div class="walk">
-  <button id="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
-  <button id="next" type="button" aria-label="Next step"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button>
-</div></nav>
+<section class="legend over-steps page post"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
+<div class="numbers request"></div>
+<div class="numbers post"></div>
+<nav class="steps page request" aria-label="Steps"></nav>
+<nav class="steps page post" aria-label="Steps"></nav>
 <p id="say" role="status"></p>
 <p class="source page backend">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
 <p class="source page harness">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
@@ -142,6 +149,7 @@ const LEGEND = {
     ["Toon group", "The group and its updates"], ["Toon node", "Nodes"], ["Toon ames", "Ames, carrying posts"]],
 };
 LEGEND.request = [...LEGEND.harness, ["", "Not used by this request"]];
+LEGEND.post = [...LEGEND.group, ["", "Not used by this post"]];
 
 // What each step lights up, by the names the parts have in the drawing. A solid brings the lettering on it unless it starts with "=".
 // A name that ends in "*" stands for every part whose name starts that way.
@@ -162,7 +170,26 @@ const STAGES = [
   ["Reply", ["decide goes idle. settle returns %reply.", ...DECIDE, "T ~ idle", "Idle*", "Step settle", "Outcome %reply", "Reply*", "=Input bar", "Input rules", "T INPUT", "T %hand", "Hand queue*"],
     ["%harness-tlon posts it in your chat.", ...YOU, "Ames peer arrow 0", "Answer*", "T At 9 am*", ...CHAT]],
 ];
-const STEPS = STAGES.flatMap(([stage, ...steps]) => steps.map(([text, ...parts]) => ({ stage, text, parts })));
+
+// The same for one post in a group. Your friend writes it, and every member of the channel gets it back from the channel's host.
+const at = { friend: ["=Friend's node plinth", "T FRIEND'S NODE"], you: ["=Your node plinth", "T YOUR NODE"], sato: ["=Sato's node plinth", "T SATO'S NODE"], host: ["=General host plinth", "T CHANNEL HOST", "T /chat/general"] };
+const SERVER = [...at.host, "=General %channels-server", "T %channels-server"], SAVED = ["Posts", "Host post *"], LOG = ["Update log*"];
+const kept = who => [`${who} %channels`, `${who} post 0`, `${who} post 1`], comes = who => [`${who} AMES*`, `${who} trace channels`, `${who} trace channels head`, `${who} %channels`, `${who} post *`];
+const POST_STAGES = [
+  ["Send", ["Your friend writes a post. %channels holds it as pending.", ...at.friend, "Laptop *", "Friend trace app", "Friend trace app head", ...kept("Friend")],
+    ["It goes to the channel's host over Ames.", ...at.friend, ...kept("Friend"), "Friend trace channels", "Friend trace channels tail", "Friend AMES*", "Post friend general*", "T %channel-command.001", ...at.host, "General AMES*"]],
+  ["Check", ["can-write checks your friend's role in the group.", ...SERVER, "General AMES*", "General to write*", "Step can-write", "Write gate*", "General scry*", "General %groups", "General group copy*"],
+    ["Hooks can edit the post or block it.", ...SERVER, "Write to hooks*", "Step hooks", "Hook", "Hook foot"]],
+  ["Save", ["The post is saved with the next number, 45.", ...SERVER, "Hooks to posts*", ...SAVED], ["An entry for it goes in the update log.", ...SERVER, ...SAVED, "Posts to log*", ...LOG]],
+  ["Deliver", ["The update is for members who passed can-read.", ...SERVER, ...LOG, "Log to read*", "Step can-read", "Read gate*", "General out*", "General AMES*"],
+    ["Ames carries it to every member's node.", ...at.host, "General AMES*", ...["you", "friend", "Sato"].map(who => `Update ${who} general*`), "T %channel-update*", ...at.you, "You AMES*", ...at.friend, "Friend AMES*", ...at.sato, "Sato AMES*"],
+    ["Your node saves it, and your phone shows it.", ...at.you, ...comes("You"), "You trace app", "You trace app tail", "Phone"]],
+  ["Everyone else", ["Your friend gets it back, so it is no longer pending.", ...at.friend, ...comes("Friend"), "Friend trace app", "Friend trace app tail", "Laptop *"],
+    ["Sato gets it too. By default it only answers mentions.", ...at.sato, ...comes("Sato"), "Sato trace agent", "Sato trace agent tail", "Sato %harness-tlon", "Sato %harness", "Loop *"]],
+];
+// where its numbers sit, in the group drawing's own units. The request's come with its scene.
+const POST_MARKS = [[9.2, 13.2, 18.6], [5.9, 0, 7], [18.2, 5.1, -16.2], [36.9, 5.1, -15.8], [40, 2.6, -12.1], [33.5, 2.6, -1.4], [18.2, 5.1, -5.6], [25.8, 0, 4.9], [-18.2, 9.3, -11.4], [8.6, 12.4, 27.9], [31.4, 8.8, 16.5]];
+const WALKS = Object.fromEntries(Object.entries({ request: STAGES, post: POST_STAGES }).map(([name, stages]) => [name, { stages, steps: stages.flatMap(([stage, ...steps]) => steps.map(([text, ...parts]) => ({ stage, text, parts }))) }]));
 const TURNED = { 6: 80, 7: 80, 8: 80, 11: 166, 12: 166 };          // how far decide's dial has turned from %turn, in degrees
 
 // ---------------------------------------------------------------- vectors
@@ -373,7 +400,7 @@ function texture(target, format, w, h, params) {
 function setup() {
   const g = { solid: program(SOLID_VS, SOLID_FS), shade: program(SHADE_VS, SHADE_FS), ink: program(INK_VS, INK_FS), line: program(LINE_VS, LINE_FS) };
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(1, 1, 1, 1);
-  g.models = Object.values(models).map(m => ({ m, solid: upload(m.solid), ink: upload(m.ink), lines: uploadEdges(m.edges), place: texture(gl.TEXTURE_2D, gl.RGBA32F, m.pieces.length * 2, 1) }));
+  g.models = [...new Set(Object.values(models))].map(m => ({ m, solid: upload(m.solid), ink: upload(m.ink), lines: uploadEdges(m.edges), place: texture(gl.TEXTURE_2D, gl.RGBA32F, m.pieces.length * 2, 1) }));
   g.N = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE)); g.fb = gl.createFramebuffer();
   g.shadow = texture(gl.TEXTURE_2D, gl.DEPTH_COMPONENT24, g.N, g.N, { MIN_FILTER: gl.LINEAR, MAG_FILTER: gl.LINEAR, COMPARE_MODE: gl.COMPARE_REF_TO_TEXTURE, COMPARE_FUNC: gl.LEQUAL });
   gl.bindFramebuffer(gl.FRAMEBUFFER, g.fb);
@@ -415,7 +442,6 @@ function prepare(raw, scale, shift) {
     return [lo, hi].map(d => d * scale + dot(axis, shift));
   };
   const all = [m.solid, m.ink], place = p => p.map((c, k) => c * scale + shift[k]);
-  m.marks = raw.marks.map(place);
   m.frame = { x: span(ISO.r, all), y: span(ISO.u, all) };
   m.depth = span(ISO.f, all);
   const cells = new Map(), cell = 1.2 * scale;                       // the drawing's outline, coarsely, to keep page text off it
@@ -427,7 +453,7 @@ function prepare(raw, scale, shift) {
       cells.set(x * 1e4 + y, [x * cell, y * cell]);
     }
   }
-  m.outline = [...cells.values(), ...m.marks.flatMap(p => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [dot(ISO.r, p) + i * 1.5 * scale, dot(ISO.u, p) + j * 1.5 * scale])))];
+  m.outline = [...cells.values()];
   m.sun = SUNWARD.map(a => span(a, [m.solid]));
 
   const groups = m.groups = new Map(), parts = new Map(), hosts = new Map();
@@ -473,14 +499,19 @@ function join(backend, harness, request, group) {
   inner.floor = floor.box[1][1];
   const ask = prepare(request, inner.scale, inner.shift);
   pair(inner, ask, { "Your node plinth": "Another node plinth" });
-  steps(ask);
+  steps(ask, WALKS.request.steps, request.marks);
+  ask.idle = ask.pieces.map(p => +(p.lines ? p.host : p).pale);           // its scene already shows these pale
+  const hand = ask.pieces.findIndex(p => p.name === "Dial hand");
+  ask.hand = { i: hand, at: middle(ask.find("Dial").box).map((c, k) => (c - ask.shift[k]) / ask.scale) };
 
   const host = outer.host = outer.find("Group host plinth"), around = group.pieces.reduce((b, p) => (grow(b, ...p.box), b), emptyBox()), c = middle(host.box), d = middle(around);
   const net = prepare(group, GROUP_SCALE, [c[0] - d[0] * GROUP_SCALE, 0, c[2] - d[2] * GROUP_SCALE]);
   for (const p of outer.pieces) p.raised = within(p.on.box, host.box);
   for (const m of [outer, net]) { const { box } = m.find("Friend's node plinth"); for (const p of m.pieces) p.hops = within(p.on.box, box); }   // over the group host, which is in its way
   pair(outer, net, { "General %channels-server": "Host %channels-server", "Sato %harness": "%harness" });
-  return { backend: outer, harness: inner, request: ask, group: net };
+  steps(net, WALKS.post.steps, POST_MARKS);
+  net.idle = net.pieces.map((_, i) => +net.lit.every(l => l[i]));
+  return { backend: outer, harness: inner, request: ask, group: net, post: net };
 }
 const word = p => p.name.replace(/\.\d+$/, ""), thin = b => b[0].map((v, k) => b[1][k] - v < 1e-3).join();
 /** Pair the parts that keep their shape between two drawings. Those slide; the rest shrink away or grow. alias maps names in b to names in a. */
@@ -500,19 +531,19 @@ function pair(a, b, alias) {
     m.shelf = Math.min(...m.pieces.filter(p => p.shelf && p.solid).map(p => p.box[0][1]));
   }
 }
-/** Work out which pieces each step lights up, and what decide's dial turns about. */
-function steps(request) {
-  request.lit = STEPS.map(({ text, parts }) => {
+/** Work out which pieces of a drawing each step lights up, and where the numbers sit and how much room they take. */
+function steps(m, list, marks) {
+  m.lit = list.map(({ text, parts }) => {
     const lit = new Set();
     for (const part of parts) {
-      const name = part.replace(/^=|\*$/g, ""), found = request.pieces.filter(p => !p.lines && (part.endsWith("*") ? p.name.startsWith(name) : p.name === name));
+      const name = part.replace(/^=|\*$/g, ""), found = m.pieces.filter(p => !p.lines && (part.endsWith("*") ? p.name.startsWith(name) : p.name === name));
       if (!found.length) throw new Error(`nothing called ${part} in the drawing, for "${text}"`);
-      for (const p of found) { lit.add(p); if (p.solid && part[0] !== "=") request.pieces.forEach(q => q.host === p && lit.add(q)); }
+      for (const p of found) { lit.add(p); if (p.solid && part[0] !== "=") m.pieces.forEach(q => q.host === p && lit.add(q)); }
     }
-    return request.pieces.map(p => lit.has(p.lines ? p.host : p) ? 0 : 1);
+    return m.pieces.map(p => lit.has(p.lines ? p.host : p) ? 0 : 1);
   });
-  const hand = request.pieces.findIndex(p => p.name === "Dial hand");
-  request.hand = { i: hand, at: middle(request.find("Dial").box).map((c, k) => (c - request.shift[k]) / request.scale) };
+  m.marks = marks.map(p => p.map((c, k) => c * m.scale + m.shift[k]));
+  m.rims = m.marks.flatMap(p => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [dot(ISO.r, p) + i * 1.5 * m.scale, dot(ISO.u, p) + j * 1.5 * m.scale])));
 }
 const foot = b => { const c = middle(b); c[1] = b[0][1]; return c; };
 /** The scale and offset that carry box a onto box b. */
@@ -583,10 +614,10 @@ function dial(R, turn) {
 // ---------------------------------------------------------------- the view: where its center is on the drawing's plane, and drawing units per pixel
 const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1, ask: 0, turn: 0, net: 0, raise: 0 };
 window.viewer = view;
-const VIEWS = ["backend", "harness", "request", "group"], PARENT = { harness: "backend", request: "harness", group: "backend" }, numbers = $("#numbers");
+const VIEWS = ["backend", "harness", "request", "group", "post"], PARENT = { harness: "backend", request: "harness", group: "backend", post: "group" };
 // what opens in the backend: the drawing, its plus sign, its button, and the box to press
 const DOORS = [["harness", $("#pin"), $("#open"), B => B.lid.box], ["group", $("#pin-group"), $("#open-group"), B => [B.host.box[0], [B.host.box[1][0], 4.2, B.host.box[1][2]]]]];
-let place = "backend", goal = place, picked = 0, pales = null, move = null, refocus = false, zoom = 0, anchor = null, over = "", dirty = true, posed = "", last = 0, slow = 0;
+let place = "backend", goal = place, picked = 0, pales = {}, move = null, refocus = false, zoom = 0, anchor = null, over = "", dirty = true, posed = "", last = 0, slow = 0;
 
 const fits = {};
 /** The whole of one drawing, as large as it goes beside or below its title and above its key without touching any text. */
@@ -594,7 +625,7 @@ function fit(name) {
   if (fits[name]) return fits[name];
   const W = canvas.clientWidth, H = canvas.clientHeight, { x, y } = models[name].frame, w = x[1] - x[0], h = y[1] - y[0], tall = W < 761 || W < H, square = W / H <= 1.6;
   const m = Math.min(W, H) * .045, box = $(`.intro.${name}`), key = $(`.legend.${name}`), top = tall ? box.offsetTop + box.offsetHeight + 12 : m;
-  const bottom = name === "request" ? $(".steps").offsetHeight + 14 : (tall || square) && key.offsetHeight ? H - key.offsetTop + 12 : m, left = tall || square ? m : W * .1;
+  const bottom = WALKS[name] ? $(`.steps.${name}`).offsetHeight + 14 : (tall || square) && key.offsetHeight ? H - key.offsetTop + 12 : m, left = tall || square ? m : W * .1;
   const roomy = Math.max(H - top - bottom, H * .3), wide = W - left - m, first = Math.max(w / wide, h / roomy);
   const text = [...box.querySelectorAll("h1, p"), key, $(`.source.${name}`)].filter(el => el?.offsetHeight).map(el => {
     const range = document.createRange(); range.selectNodeContents(el);
@@ -608,7 +639,7 @@ function fit(name) {
     const cx = tall ? W / 2 : W - m - w / px / 2 - (wide - w / px) * i, cy = top + roomy / 2 + (roomy - h / px) * j;
     return { x: (x[0] + x[1]) / 2 + (W / 2 - cx) * px, y: (y[0] + y[1]) / 2 + (cy - H / 2) * px, px };
   };
-  const clear = v => models[name].outline.every(([a, b]) => {
+  const { outline, rims } = models[name], clear = v => (WALKS[name] ? [...outline, ...rims] : outline).every(([a, b]) => {
     const X = W / 2 + (a - v.x) / v.px, Y = H / 2 - (b - v.y) / v.px;
     return text.every(t => X < t[0] - 16 || X > t[2] + 16 || Y < t[1] - 16 || Y > t[3] + 16);
   });
@@ -622,7 +653,7 @@ function fit(name) {
 /** Keep a view inside the whole drawing. With a step picked the title is away, so any part can come to the middle. */
 function within(v) {
   const all = fit(place), px = clamp(v.px, all.px / 10, all.px), X = (all.px - px) / 2 * canvas.clientWidth, Y = (all.px - px) / 2 * canvas.clientHeight;
-  const { x, y } = picked ? models.request.frame : { x: [all.x - X, all.x + X], y: [all.y - Y, all.y + Y] };
+  const { x, y } = picked ? models[place].frame : { x: [all.x - X, all.x + X], y: [all.y - Y, all.y + Y] };
   return { px, x: clamp(v.x, ...x), y: clamp(v.y, ...y) };
 }
 function settle() {
@@ -632,12 +663,12 @@ function settle() {
 }
 /** The view that frames what a step lights up, between the buttons and the list of steps. */
 function aim(step) {
-  const R = models.request, x = [Infinity, -Infinity], y = [Infinity, -Infinity], W = canvas.clientWidth, m = Math.max(24, W * .04);
+  const R = models[place], x = [Infinity, -Infinity], y = [Infinity, -Infinity], W = canvas.clientWidth, m = Math.max(24, W * .04);
   const take = (p, pad) => [[x, ISO.r], [y, ISO.u]].forEach(([s, a]) => { const d = dot(a, p); s[0] = Math.min(s[0], d - pad); s[1] = Math.max(s[1], d + pad); });
   take(R.marks[step - 1], 2 * R.scale);
   R.pieces.forEach((p, i) => { if (!R.lit[step - 1][i] && !p.lines) for (let k = 0; k < 8; k++) take([0, 1, 2].map(j => p.box[k >> j & 1][j]), 0); });
-  const top = $(".intro.request").offsetTop + $("#up").offsetHeight + 16, bottom = canvas.clientHeight - $(".steps").offsetHeight - 24;
-  const px = Math.max((x[1] - x[0]) / (W - 2 * m), (y[1] - y[0]) / Math.max(bottom - top, 80), fit("request").px / 3.2);
+  const intro = $(`.intro.${place}`), top = intro.offsetTop + intro.querySelector("button").offsetHeight + 16, bottom = canvas.clientHeight - $(`.steps.${place}`).offsetHeight - 24;
+  const px = Math.max((x[1] - x[0]) / (W - 2 * m), (y[1] - y[0]) / Math.max(bottom - top, 80), fit(place).px / 3.2);
   return within({ px, x: (x[0] + x[1]) / 2, y: (y[0] + y[1]) / 2 + ((top + bottom) / 2 - canvas.clientHeight / 2) * px });
 }
 const whole = () => picked ? aim(picked) : fit(place);
@@ -651,18 +682,18 @@ const scaleAt = (x, y, by) => {
 const pan = (dx, dy) => { view.x -= dx * view.px; view.y += dy * view.px; settle(); };
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-/** How pale each piece of the request is: nothing on the way in and out, what the request does not use, or all but one step. */
-const paleness = () => { const R = models.request; return place !== "request" ? R.pieces.map(() => 0) : picked ? R.lit[picked - 1] : R.pieces.map(p => p.lines ? +p.host.pale : +p.pale); };
-function shade(from, to, t) { pales = from.map((v, i) => mix(v, to[i], t)); pales.forEach((v, i) => { models.request.place[i * 8 + 3] = v; }); }
+/** How pale each piece is in the two drawings with steps: not at all on the way in and out, then what is not used, or all but one step. */
+const paleness = () => Object.fromEntries(Object.keys(WALKS).map(name => { const m = models[name]; return [name, place !== name ? m.pieces.map(() => 0) : picked ? m.lit[picked - 1] : m.idle]; }));
+function shade(from, to, t) { for (const name in to) { pales[name] = to[name].map((v, i) => mix(from[name][i], v, t)); pales[name].forEach((v, i) => { models[name].place[i * 8 + 3] = v; }); } }
 const isIn = name => name === "harness" || name === "request";
-const stateOf = name => ({ open: isIn(name) ? 1 : 0, far: isIn(name) ? 0 : 1, thin: isIn(name) ? 1 : 0, ask: name === "request" ? 1 : 0, net: name === "group" ? 1 : 0, turn: (TURNED[picked] || 0) * Math.PI / 180 });
+const stateOf = name => ({ open: isIn(name) ? 1 : 0, far: isIn(name) ? 0 : 1, thin: isIn(name) ? 1 : 0, ask: name === "request" ? 1 : 0, net: name === "group" || name === "post" ? 1 : 0, turn: (TURNED[picked] || 0) * Math.PI / 180 });
 
 /** Glide to a view of any drawing. Between two of them parts move on the way, and can turn back at any point. */
 function glide(name, to, time) {
-  const from = { ...view }, end = stateOf(name), was = pales, way = name !== place, back = place;
+  const from = { ...view }, end = stateOf(name), was = { ...pales }, way = name !== place, back = place;
   place = name; zoom = 0; hover("");
   const want = paleness();
-  if (from.open !== end.open || from.ask !== end.ask || from.net !== end.net) { body.dataset.view = ""; body.classList.remove("zoomed"); }
+  if (way) { body.dataset.view = ""; body.classList.remove("zoomed"); }
   move = { t: 0, way, back, time: calm.matches ? 0 : time, at: t => {
     const e = ease(t), v = to(), px = t === 1 ? v.px : from.px * (v.px / from.px) ** e, left = t === 1 ? 0 : Math.abs(from.px / v.px - 1) < .02 ? 1 - e : (px - v.px) / (from.px - v.px);
     Object.assign(view, { px, x: mix(v.x, from.x, left), y: mix(v.y, from.y, left), open: t === 1 ? end.open : mix(from.open, end.open, t), far: mix(end.far, from.far, left), thin: mix(from.thin, end.thin, e), ask: t === 1 ? end.ask : mix(from.ask, end.ask, e), net: mix(end.net, from.net, left), turn: t === 1 ? end.turn : mix(from.turn, end.turn, e) });
@@ -684,6 +715,7 @@ function leg() {
   glide(name, () => fit(name), 2 * Math.max(.5, Math.abs(end.open - view.open), Math.abs(end.net - view.net), Math.abs(end.ask - view.ask) * .8));
 }
 const HINT = { backend: "Drag or use the arrow keys to move.", harness: "Drag or use the arrow keys to move.", request: "Use the left and right arrow keys to go through the steps. Drag or hold Shift and use the arrow keys to move.", group: "Drag or use the arrow keys to move." };
+HINT.post = HINT.request;
 function caption() {
   document.title = $(`.${goal} h1`).textContent;
   canvas.setAttribute("aria-label", `${document.title}. Isometric diagram. ${HINT[goal]} Scroll or press plus and minus to zoom.`);
@@ -702,26 +734,30 @@ const showAll = () => { if (body.classList.contains("zoomed") && (!move || !move
 function mark(n) {
   picked = n;
   body.classList.toggle("picked", n > 0);
-  for (const b of $("[data-step]", true)) if (+b.dataset.step === n) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
-  $("#prev").setAttribute("aria-disabled", n < 1); $("#next").setAttribute("aria-disabled", n === STEPS.length);
-  $("#say").textContent = n ? `Step ${n} of ${STEPS.length}, ${STEPS[n - 1].stage}: ${STEPS[n - 1].text}` : "";
+  for (const [name, { steps }] of Object.entries(WALKS)) {
+    const here = name === place ? n : 0;
+    for (const b of $(`.${name} [data-step]`, true)) if (+b.dataset.step === here) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    $(`#prev-${name}`).setAttribute("aria-disabled", here < 1); $(`#next-${name}`).setAttribute("aria-disabled", here === steps.length);
+  }
+  const all = WALKS[place]?.steps;
+  $("#say").textContent = n ? `Step ${n} of ${all.length}, ${all[n - 1].stage}: ${all[n - 1].text}` : "";
 }
-/** Go to a step of the request, or to the whole of the drawing for 0. */
+/** Go to a step, or to the whole of the drawing for 0. */
 function pick(n, time = 1) {
   if (!models || (move && move.way)) return;
-  if (place === "request") {
+  if (WALKS[place]) {
     mark(n);
-    if (n) { body.classList.add("zoomed"); const row = $(".stages"), b = $(`.step[data-step="${n}"]`).getBoundingClientRect(), r = row.getBoundingClientRect(); row.scrollBy({ left: (b.left + b.right - r.left - r.right) / 2, behavior: calm.matches ? "auto" : "smooth" }); }
+    if (n) { body.classList.add("zoomed"); const row = $(`.${place} .stages`), b = $(`.${place} .step[data-step="${n}"]`).getBoundingClientRect(), r = row.getBoundingClientRect(); row.scrollBy({ left: (b.left + b.right - r.left - r.right) / 2, behavior: calm.matches ? "auto" : "smooth" }); }
   }
   glide(place, whole, time);
 }
-const walk = by => { const n = picked + by; if (place === "request" && n >= 0 && n <= STEPS.length) pick(n); };
+const walk = by => { const n = picked + by; if (WALKS[place] && n >= 0 && n <= WALKS[place].steps.length) pick(n); };
 
 function step(dt) {
   if (move) {
     move.t = move.time ? Math.min(1, move.t + dt / move.time) : 1;
     move.at(move.t);
-    const near = place === goal && (place === "backend" ? view.open < .2 && view.net < .2 : place === "group" ? view.net > .8 : place === "harness" ? view.open > .8 && view.ask < .2 : view.ask > .8);
+    const near = place === goal && (place === "backend" ? view.open < .2 && view.net < .2 : place === "post" ? move.t > .4 : place === "group" ? view.net > .8 && (move.back !== "post" || move.t > .4) : place === "harness" ? view.open > .8 && view.ask < .2 : view.ask > .8);
     if (near && body.dataset.view !== place) body.dataset.view = place;
     if (move.t === 1) {
       const { back } = move;
@@ -729,7 +765,7 @@ function step(dt) {
       if (place !== goal) leg();
       else {
         settle();
-        if (refocus) $({ backend: back === "group" ? "#open-group" : "#open", harness: "#follow", request: "#next", group: "#back-group" }[place]).focus({ preventScroll: true });
+        if (refocus) $({ backend: back === "group" ? "#open-group" : "#open", harness: "#follow", request: "#next-request", group: "#follow-post", post: "#next-post" }[place]).focus({ preventScroll: true });
         refocus = false;
       }
     }
@@ -808,10 +844,12 @@ function movePins() {
     el.style.setProperty("--size", clamp(2.5 / view.px, 13, 30) + "px");
     el.style.transform = `translate(${x}px, ${y}px)`;
   }
-  if (view.ask < .5) return;
-  const size = 2.7 * models.request.scale / view.px;                     // as large as in the drawing, within reason
-  numbers.classList.toggle("coarse", size < 13); numbers.style.setProperty("--size", clamp(size, 18, 34) + "px");
-  models.request.marks.forEach((p, i) => { const [x, y] = toPage(p); numbers.children[i].style.transform = `translate(${x}px, ${y}px)`; });
+  for (const name in WALKS) {
+    const el = $(`.numbers.${name}`), m = models[name], size = 2.7 * m.scale / view.px;      // as large as in the drawing, within reason
+    if (name === "request" ? view.ask < .5 : view.net < .5) continue;
+    el.classList.toggle("coarse", size < 13); el.style.setProperty("--size", clamp(size, 18, 34) + "px");
+    m.marks.forEach((p, i) => { const [x, y] = toPage(p); el.children[i].style.transform = `translate(${x}px, ${y}px)`; });
+  }
 }
 
 function frame(now) {
@@ -827,7 +865,7 @@ function frame(now) {
     return;
   }
   dirty = false;
-  const key = [view.open, view.far, view.lift, view.ask, view.turn, view.net, view.raise, ...(view.ask ? pales : [])].join();
+  const key = [view.open, view.far, view.lift, view.ask, view.turn, view.net, view.raise, ...(view.ask ? pales.request : view.net ? pales.post : [])].join();
   if (key !== posed) { posed = key; pose(); }
   draw(s); movePins();
   // drop the resolution if this computer cannot keep up
@@ -893,16 +931,13 @@ function wheel(e) {
   zoom = clamp(zoom + clamp(px, -240, 240) * (e.ctrlKey ? .01 : .0015), -1.5, 1.5);   // a trackpad pinch arrives as Ctrl + scroll
 }
 for (const id of ["#back", "#back-group"]) $(id).addEventListener("click", () => go("backend"));
-$("#follow").addEventListener("click", () => go("request"));
-$("#up").addEventListener("click", () => go("harness"));
-$("#prev").addEventListener("click", () => walk(-1));
-$("#next").addEventListener("click", () => walk(1));
+for (const [id, name] of [["#follow", "request"], ["#up", "harness"], ["#follow-post", "post"], ["#up-post", "group"]]) $(id).addEventListener("click", () => go(name));
 $(".all", true).forEach(b => b.addEventListener("click", () => { showAll(); b.previousElementSibling.focus({ preventScroll: true }); }));
 addEventListener("popstate", () => go(fromHash(), false));
 addEventListener("keydown", e => {
   if (!models || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "Escape") return body.classList.contains("zoomed") ? showAll() : go(PARENT[goal] || goal);
-  if (place === "request" && !e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return walk(e.key === "ArrowLeft" ? -1 : 1); }
+  if (WALKS[place] && !e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return walk(e.key === "ArrowLeft" ? -1 : 1); }
   if (move) return;
   const side = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[e.key], by = { "+": -.35, "=": -.35, "-": .35, _: .35 }[e.key];
   if (side) { e.preventDefault(); pan(...side); }
@@ -912,16 +947,22 @@ addEventListener("keydown", e => {
 function measure() {
   for (const name in fits) delete fits[name];
   for (const b of $(".buttons", true)) b.style.setProperty("--rise", -b.offsetTop + "px");
-  body.style.setProperty("--panel", $(".steps").offsetHeight + "px");
+  for (const name in WALKS) $(`.legend.${name}`).style.setProperty("--panel", $(`.steps.${name}`).offsetHeight + "px");
   if (models && !move) { if (picked || !body.classList.contains("zoomed")) Object.assign(view, whole()); settle(); }
 }
-$(".stages").innerHTML = STAGES.map(([stage, ...steps]) => `<li><h2>${stage}</h2><ol>${steps.map(([text]) => { const n = STEPS.findIndex(s => s.text === text) + 1; return `<li><button class="step" type="button" data-step="${n}"><b>${n}</b><span>${text}</span></button></li>`; }).join("")}</ol></li>`).join("");
-numbers.innerHTML = STEPS.map((_, i) => `<button class="number${i > 8 ? " ten" : ""}" type="button" tabindex="-1" aria-hidden="true" data-step="${i + 1}">${i + 1}</button>`).join("");
-for (const b of $("[data-step]", true)) {
-  const twins = $(`[data-step="${b.dataset.step}"]`, true), hot = on => twins.forEach(t => t.classList.toggle("hot", on));
-  b.addEventListener("click", () => pick(+b.dataset.step));
-  b.addEventListener("pointerenter", e => hot(e.pointerType === "mouse")); b.addEventListener("pointerleave", () => hot(false));
-  if (b.parentNode === numbers) b.addEventListener("wheel", wheel, { passive: false });
+const arrow = (id, label, d) => `<button id="${id}" type="button" aria-label="${label}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg></button>`;
+for (const [name, { stages, steps }] of Object.entries(WALKS)) {
+  const numbers = $(`.numbers.${name}`); let n = 0;
+  $(`.steps.${name}`).innerHTML = `<ol class="stages">${stages.map(([stage, ...list]) => `<li><h2>${stage}</h2><ol>${list.map(([text]) => `<li><button class="step" type="button" data-step="${++n}"><b>${n}</b><span>${text}</span></button></li>`).join("")}</ol></li>`).join("")}</ol>
+    <div class="walk">${arrow("prev-" + name, "Previous step", "M16 10H4M9 5l-5 5 5 5")}${arrow("next-" + name, "Next step", "M4 10h12M11 5l5 5-5 5")}</div>`;
+  numbers.innerHTML = steps.map((_, i) => `<button class="number${i > 8 ? " ten" : ""}" type="button" tabindex="-1" aria-hidden="true" data-step="${i + 1}">${i + 1}</button>`).join("");
+  $(`#prev-${name}`).addEventListener("click", () => walk(-1)); $(`#next-${name}`).addEventListener("click", () => walk(1));
+  for (const b of $(`.${name} [data-step]`, true)) {
+    const twins = $(`.${name} [data-step="${b.dataset.step}"]`, true), hot = on => twins.forEach(t => t.classList.toggle("hot", on));
+    b.addEventListener("click", () => pick(+b.dataset.step));
+    b.addEventListener("pointerenter", e => hot(e.pointerType === "mouse")); b.addEventListener("pointerleave", () => hot(false));
+    if (b.parentNode === numbers) b.addEventListener("wheel", wheel, { passive: false });
+  }
 }
 mark(0);
 addEventListener("resize", measure);
@@ -941,7 +982,7 @@ canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); posed = "
     await document.fonts.ready;
     models = made; gpu = setup();
     body.dataset.view = place = goal = fromHash();
-    Object.assign(view, stateOf(place)); shade(paleness(), paleness(), 1); caption();
+    Object.assign(view, stateOf(place)); { const pale = paleness(); shade(pale, pale, 1); } caption();
     measure();
     $("#message").textContent = ""; for (const [, pin, button] of DOORS) { pin.hidden = false; button.disabled = false; }
     requestAnimationFrame(frame);
