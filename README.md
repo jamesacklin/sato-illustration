@@ -13,11 +13,11 @@ An isometric illustration of the Sato backend, as a Blender scene and as a WebGL
 | Control | What it does |
 |---|---|
 | W A S D | Fly |
-| Mouse or arrow keys | Look |
+| Mouse or arrow keys | Look. Hold the cursor near an edge to keep turning. |
+| Scroll | Zoom toward or away from whatever is under the cursor |
 | E or Space, Q or C | Up, down |
 | Shift | Fly faster |
-| Scroll | Change speed |
-| R | Return to the overview |
+| R or Esc | Return to the overview |
 | H | Hide the controls bar |
 
 ## Rebuild the page
