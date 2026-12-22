@@ -2,10 +2,11 @@
 
     blender --background sato-backend.blend --python webgl/export_glb.py
     blender --background sato-harness.blend --python webgl/export_glb.py
-    blender --background sato-harness-request.blend --python webgl/export_glb.py [-- --page-only]
+    blender --background sato-harness-request.blend --python webgl/export_glb.py
+    blender --background sato-group.blend --python webgl/export_glb.py [-- --page-only]
 
 Run from the top of the repo, once for each .blend that changed. Writes a .glb named after the .blend, then index.html,
-using viewer.html and fonts/ beside this file. The page needs all three .glb files.
+using viewer.html and fonts/ beside this file. The page needs all four .glb files.
 --page-only rebuilds index.html from the last .glb files, for changes to viewer.html alone.
 The .blend is changed in memory only, never saved. What the .glb gains over the .blend:
   - plain materials any viewer can read, with the three toon tones kept in each material's extras
@@ -21,10 +22,10 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import intersect_ray_tri
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCENES = ["sato-backend", "sato-harness", "sato-harness-request"]
+SCENES = ["sato-backend", "sato-harness", "sato-harness-request", "sato-group"]
 glb_path = lambda name: os.path.join(HERE, "..", name + ".glb")
 PAGE = os.path.join(HERE, "..", "index.html")
-SOLID = [c for c in ("Nodes", "Vanes", "Agents", "Inside harness", "Pipes", "Apps and outside services") if c in bpy.data.collections]
+SOLID = [c for c in ("Nodes", "Vanes", "Agents", "Inside harness", "Inside the hosts", "Pipes", "Apps and outside services") if c in bpy.data.collections]
 FLAT = ["Ink details", "Labels"]
 
 def world_mesh(ob, deps):

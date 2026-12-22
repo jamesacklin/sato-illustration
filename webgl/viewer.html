@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Sato backend</title>
 <link rel="icon" href="data:,">
-<!-- Source for ../index.html. export_glb.py fills in the fonts and the three models. -->
+<!-- Source for ../index.html. export_glb.py fills in the fonts and the four models. -->
 <style>
 @font-face { font-family: "Inter Display"; font-weight: 700; src: url(data:font/woff2;base64,{{font:title}}) format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 400; src: url(data:font/woff2;base64,{{font:text}}) format("woff2"); }
@@ -21,7 +21,7 @@ canvas:focus-visible { outline: 3px solid #f8733f; outline-offset: -3px; }
 .intro { left: var(--edge); top: var(--edge); }
 .legend { left: var(--edge); bottom: var(--edge); }
 .source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
-body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
+body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
 h1 { font: 700 clamp(34px, 4.4vw, 68px)/1.05 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
 .request h1 { max-width: 7.5em; }
 .intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
@@ -34,11 +34,11 @@ button:hover, button.plain { background: #fff; color: var(--ink); }
 button.plain:hover { background: var(--ink); color: #fff; }
 body:not(.zoomed) .all { display: none; }
 button:focus-visible { outline: 3px solid #f8733f; outline-offset: 3px; }
-#pin { position: fixed; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); padding: 0; border-radius: 50%; background: var(--ink); transition: opacity .2s, visibility .2s, background .15s; }
-#pin::before, #pin::after { content: ""; position: absolute; inset: calc(50% - 1px) 26%; background: #fff; }
-#pin::after { transform: rotate(90deg); }
-.over #pin { background: #cb5226; }
-body:not([data-view=backend]) #pin { opacity: 0; visibility: hidden; }
+.pin { position: fixed; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); padding: 0; border-radius: 50%; background: var(--ink); transition: opacity .2s, visibility .2s, background .15s; }
+.pin::before, .pin::after { content: ""; position: absolute; inset: calc(50% - 1px) 26%; background: #fff; }
+.pin::after { transform: rotate(90deg); }
+[data-over=harness] #pin, [data-over=group] #pin-group { background: #cb5226; }
+body:not([data-view=backend]) .pin { opacity: 0; visibility: hidden; }
 h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 ul, ol { list-style: none; padding: 0; }
 .legend li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.75; }
@@ -71,6 +71,7 @@ body:not([data-view=request]) .number, .coarse .number:not([aria-current]) { opa
 @media (min-width: 761px) and (max-aspect-ratio: 8/5) { .legend:not(.request) ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
 @media (max-width: 1200px) and (max-aspect-ratio: 8/5) { .source { display: none; } }
 @media (max-height: 620px) { .legend, .source { display: none; } }
+@media (min-width: 761px) and (max-height: 620px) { .backend .buttons { max-width: 300px; } }
 @media (max-width: 1199px), (max-height: 779px) { .legend.request { display: none; } }
 @media (max-width: 1099px), (max-height: 620px) {
   .steps { gap: 14px; padding: 14px var(--edge) 14px 0; align-items: center; }
@@ -88,11 +89,12 @@ body:not([data-view=request]) .number, .coarse .number:not([aria-current]) { opa
 </head>
 <body data-view="backend">
 <canvas id="view" tabindex="0" role="img" aria-label="Isometric diagram. Drag or use the arrow keys to move. Scroll or press plus and minus to zoom."></canvas>
-<button id="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+<button id="pin" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+<button id="pin-group" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
 <header class="intro page backend">
   <h1>The Sato backend</h1>
   <p>How its nodes, agents and outside services connect</p>
-  <div class="buttons"><button id="open" type="button" disabled>Open %harness</button><button class="plain all" type="button">Show all</button></div>
+  <div class="buttons"><button id="open" type="button" disabled>Open %harness</button><button id="open-group" type="button" disabled>Open a group</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page harness">
   <h1>Inside %harness</h1>
@@ -104,9 +106,15 @@ body:not([data-view=request]) .number, .coarse .number:not([aria-current]) { opa
   <p>A message to Sato that takes two inferences and a tool call</p>
   <div class="buttons"><button id="up" class="plain" type="button">Back to %harness</button><button class="plain all" type="button">Show all</button></div>
 </header>
+<header class="intro page group">
+  <h1>Inside a group</h1>
+  <p>How members pass posts to each other through its hosts</p>
+  <div class="buttons"><button id="back-group" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
+</header>
 <section class="legend page backend"><h2>Color key</h2><ul></ul></section>
 <section class="legend page harness"><h2>Color key</h2><ul></ul></section>
 <section class="legend page request"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
+<section class="legend page group"><h2>Color key</h2><ul></ul></section>
 <div id="numbers"></div>
 <nav class="steps page request" aria-label="Steps"><ol class="stages"></ol><div class="walk">
   <button id="prev" type="button" aria-label="Previous step"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg></button>
@@ -115,19 +123,23 @@ body:not([data-view=request]) .number, .coarse .number:not([aria-current]) { opa
 <p id="say" role="status"></p>
 <p class="source page backend">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
 <p class="source page harness">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
+<p class="source page group">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
 <p id="message" class="page" role="status">Loading the diagram</p>
 <script type="application/octet-stream" id="glb-backend">{{glb:sato-backend}}</script>
 <script type="application/octet-stream" id="glb-harness">{{glb:sato-harness}}</script>
 <script type="application/octet-stream" id="glb-request">{{glb:sato-harness-request}}</script>
+<script type="application/octet-stream" id="glb-group">{{glb:sato-group}}</script>
 <script>
 "use strict";
 const $ = (q, all) => all ? [...document.querySelectorAll(q)] : document.querySelector(q);
-const canvas = $("#view"), pin = $("#pin"), body = document.body;
+const canvas = $("#view"), body = document.body;
 const LEGEND = {
   backend: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon log", "Posts, queues and the session log"],
     ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]],
   harness: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon white", "Steps in the loop"],
     ["Toon log", "The session log and saved state"], ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]],
+  group: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon white", "Checks and hooks"], ["Toon log", "Posts and their log"],
+    ["Toon group", "The group and its updates"], ["Toon node", "Nodes"], ["Toon ames", "Ames, carrying posts"]],
 };
 LEGEND.request = [...LEGEND.harness, ["", "Not used by this request"]];
 
@@ -372,7 +384,7 @@ function setup() {
   return g;
 }
 
-// ---------------------------------------------------------------- the three models
+// ---------------------------------------------------------------- the four models
 const PITCH = -Math.atan(Math.SQRT1_2), YAW = Math.PI / 4;              // the drawing's true isometric angle; it never changes
 const ISO = (() => {
   const f = [-Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), -Math.cos(YAW) * Math.cos(PITCH)], r = [Math.cos(YAW), 0, -Math.sin(YAW)];
@@ -434,8 +446,9 @@ function prepare(raw, scale, shift) {
   return m;
 }
 
-/** Fit the inside of %harness under its box in the backend, and pair up what the drawings share. */
-function join(backend, harness, request) {
+const GROUP_SCALE = .6;                                          // the size of the group's drawing in the backend's space
+/** Fit the inside of %harness under its box in the backend, set the group around its host's node, and pair up what the drawings share. */
+function join(backend, harness, request, group) {
   const box = rawBox(backend, "%harness"), tray = rawBox(harness, "%harness");
   const scale = Math.min(...[0, 2].map(k => (box[1][k] - box[0][k]) / (tray[1][k] - tray[0][k]))), a = middle(box), b = middle(tray);
   const outer = prepare(backend, 1, [0, 0, 0]);
@@ -459,17 +472,24 @@ function join(backend, harness, request) {
   }
   inner.floor = floor.box[1][1];
   const ask = prepare(request, inner.scale, inner.shift);
-  pair(inner, ask);
-  return { backend: outer, harness: inner, request: ask };
+  pair(inner, ask, { "Your node plinth": "Another node plinth" });
+  steps(ask);
+
+  const host = outer.host = outer.find("Group host plinth"), around = group.pieces.reduce((b, p) => (grow(b, ...p.box), b), emptyBox()), c = middle(host.box), d = middle(around);
+  const net = prepare(group, GROUP_SCALE, [c[0] - d[0] * GROUP_SCALE, 0, c[2] - d[2] * GROUP_SCALE]);
+  for (const p of outer.pieces) p.raised = within(p.on.box, host.box);
+  for (const m of [outer, net]) { const { box } = m.find("Friend's node plinth"); for (const p of m.pieces) p.hops = within(p.on.box, box); }   // over the group host, which is in its way
+  pair(outer, net, { "General %channels-server": "Host %channels-server", "Sato %harness": "%harness" });
+  return { backend: outer, harness: inner, request: ask, group: net };
 }
-/** Pair the parts that keep their shape between the inside of %harness and the drawing of one request. Those slide; the rest shrink away or grow. */
-function pair(harness, request) {
-  const alias = { "Your node plinth": "Another node plinth" }, all = new Map(harness.pieces.map(p => [p.name, p])), isShelf = p => p.host?.name.startsWith("Later ");
-  for (const solids of [true, false]) for (const p of request.pieces) {
-    const q = all.get(alias[p.name] || p.name);
-    if (p.solid === solids && !p.lines && q && q.solid === solids && q.size === p.size && (solids || p.host?.mate === q.host)) { p.mate = q; q.mate = p; }
-  }
-  for (const m of [harness, request]) {
+const word = p => p.name.replace(/\.\d+$/, ""), thin = b => b[0].map((v, k) => b[1][k] - v < 1e-3).join();
+/** Pair the parts that keep their shape between two drawings. Those slide; the rest shrink away or grow. alias maps names in b to names in a. */
+function pair(a, b, alias) {
+  const all = new Map(a.pieces.map(p => [p.name, p])), isShelf = p => p.host?.name.startsWith("Later ");
+  const wed = (p, q) => { if (!p.mate && q && !q.mate && !p.lines && q.solid === p.solid && q.size === p.size && (p.solid || (p.host?.mate && p.host.mate === q.host && thin(p.box) === thin(q.box)))) { p.mate = q; q.mate = p; } };
+  for (const solids of [true, false]) for (const p of b.pieces) if (p.solid === solids) wed(p, all.get(alias[p.name] || p.name));
+  for (const p of b.pieces) if (p.host?.mate) for (const q of a.pieces) if (q.host === p.host.mate && word(q) === word(p)) wed(p, q);      // Blender numbers repeated words
+  for (const m of [a, b]) {
     const loose = new Set(m.groups.values());
     for (const p of m.pieces) if (p.solid && p.mate) loose.delete(p.on);
     for (const p of m.pieces) {
@@ -479,7 +499,9 @@ function pair(harness, request) {
     }
     m.shelf = Math.min(...m.pieces.filter(p => p.shelf && p.solid).map(p => p.box[0][1]));
   }
-  // which pieces each step lights up
+}
+/** Work out which pieces each step lights up, and what decide's dial turns about. */
+function steps(request) {
   request.lit = STEPS.map(({ text, parts }) => {
     const lit = new Set();
     for (const part of parts) {
@@ -501,13 +523,16 @@ const rawBox = (raw, name) => raw.pieces.find(p => p.name === name).box;
  * Put every piece where it belongs. open runs from 0, the backend, to 1, the inside of %harness. far runs from 1 to 0 with the camera,
  * so what both drawings share travels in a straight line across the screen. lift raises the box a little under the cursor.
  * ask runs from 0 to 1 as the inside of %harness rearranges into one request, and turn is the angle of decide's dial.
+ * net runs from 0 to 1 as the backend rearranges into a group, and raise lifts the group host's node a little under the cursor.
  */
-function arrange({ open, far, lift, ask, turn }) {
+function arrange({ open, far, lift, ask, turn, net, raise }) {
   const { backend: B, harness: H } = models, home = middle(B.lid.box), deck = mixBox(H.deck, B.deck, far);
   const set = (m, i, p, s, o) => { const at = i * 8; for (let k = 0; k < 3; k++) { m.place[at + k] = s[k] * m.scale; m.place[at + 4 + k] = m.shift[k] * s[k] + o[k]; } };
   const about = (c, s, d = [0, 0, 0]) => [[s, s, s], c.map((v, k) => v * (1 - s) + d[k])];
   const gone = [[0, 0, 0], [0, 0, 0]];
-  if (ask > 0) return rearrange(models, ask, turn, set, gone);
+  const up = p => p?.lid ? .7 * lift : p?.raised ? .5 * raise : 0;     // what is under the cursor
+  if (net > 0) return rearrange(B, models.group, net, set, gone, up);
+  if (ask > 0) { rearrange(H, models.request, ask, set, gone); return dial(models.request, turn); }
 
   B.pieces.forEach((p, i) => {
     let to = about(home, 1);
@@ -519,6 +544,7 @@ function arrange({ open, far, lift, ask, turn }) {
         to = p.twin || k === 0 ? gone : [s.map(v => v * k), o.map((v, j) => v * k + at[j] * (1 - k))];
       } else to = p.on.twin || open > .6 ? gone : about(c, 1 - ramp(.12, .6, open), unit(away).map(v => v * 14 * out));
     }
+    else if (p.raised) to = about(home, 1, [0, up(p), 0]);
     set(B, i, p, ...to);
   });
   H.pieces.forEach((p, i) => {
@@ -534,28 +560,33 @@ function arrange({ open, far, lift, ask, turn }) {
   });
 }
 
-/** Between the inside of %harness and one request. What both show slides across, and the request's own piece is drawn all the way. */
-function rearrange({ harness: H, request: R }, ask, turn, set, gone) {
-  const flat = Math.abs(1 - 2 * ask);                                 // the shelf folds down and comes back in its new order
-  for (const [m, away] of [[H, ask], [R, 1 - ask]]) m.pieces.forEach((p, i) => {
+/** Between two paired drawings, t of the way from A to B. What both show slides across, and it is B's own piece that is drawn all the way. */
+function rearrange(A, B, t, set, gone, up) {
+  const flat = Math.abs(1 - 2 * t);                                   // the shelf folds down and comes back in its new order
+  for (const [m, away] of [[A, t], [B, 1 - t]]) m.pieces.forEach((p, i) => {
     if (p.shelf) return set(m, i, p, ...(away < .5 ? [[1, flat, 1], [0, m.shelf * (1 - flat), 0]] : gone));
     const slides = p.lines ? p.host.mate : p.mate;
-    if (slides && m === H) return set(m, i, p, ...gone);
+    if (slides && m === A) return set(m, i, p, ...gone);
     const by = p.mate ? p : p.host?.mate ? p.host : null, [s, o] = by ? onto(by.box, mixBox(by.box, by.mate.box, away)) : [[1, 1, 1], [0, 0, 0]];
+    if (up) o[1] += up(m === A ? p : by?.mate) * (1 - t) + (p.hops ? 12 * Math.sin(Math.PI * t) ** 2 : 0);
     if (slides) return set(m, i, p, s, o);
     const k = 1 - ramp(0, .45, away);
     set(m, i, p, s.map(v => v * k), o.map((v, j) => v * k + (p.root ? (p.root[j] * s[j] + v) * (1 - k) : 0)));
   });
+}
+function dial(R, turn) {
   const { i, at } = R.hand, c = Math.cos(turn), n = Math.sin(turn), to = [at[0] * c + at[2] * n, at[1], at[2] * c - at[0] * n];
   for (let k = 0; k < 3; k++) R.place[i * 8 + 4 + k] += (at[k] - to[k]) * R.place[i * 8 + k];
   R.place[i * 8 + 7] = turn;
 }
 
 // ---------------------------------------------------------------- the view: where its center is on the drawing's plane, and drawing units per pixel
-const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1, ask: 0, turn: 0 };
+const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1, ask: 0, turn: 0, net: 0, raise: 0 };
 window.viewer = view;
-const VIEWS = ["backend", "harness", "request"], numbers = $("#numbers");
-let place = "backend", goal = place, picked = 0, pales = null, move = null, refocus = false, zoom = 0, anchor = null, over = false, dirty = true, posed = "", last = 0, slow = 0;
+const VIEWS = ["backend", "harness", "request", "group"], PARENT = { harness: "backend", request: "harness", group: "backend" }, numbers = $("#numbers");
+// what opens in the backend: the drawing, its plus sign, its button, and the box to press
+const DOORS = [["harness", $("#pin"), $("#open"), B => B.lid.box], ["group", $("#pin-group"), $("#open-group"), B => [B.host.box[0], [B.host.box[1][0], 4.2, B.host.box[1][2]]]]];
+let place = "backend", goal = place, picked = 0, pales = null, move = null, refocus = false, zoom = 0, anchor = null, over = "", dirty = true, posed = "", last = 0, slow = 0;
 
 const fits = {};
 /** The whole of one drawing, as large as it goes beside or below its title and above its key without touching any text. */
@@ -623,30 +654,36 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /** How pale each piece of the request is: nothing on the way in and out, what the request does not use, or all but one step. */
 const paleness = () => { const R = models.request; return place !== "request" ? R.pieces.map(() => 0) : picked ? R.lit[picked - 1] : R.pieces.map(p => p.lines ? +p.host.pale : +p.pale); };
 function shade(from, to, t) { pales = from.map((v, i) => mix(v, to[i], t)); pales.forEach((v, i) => { models.request.place[i * 8 + 3] = v; }); }
-const stateOf = name => ({ open: name === "backend" ? 0 : 1, far: name === "backend" ? 1 : 0, thin: name === "backend" ? 0 : 1, ask: name === "request" ? 1 : 0, turn: (TURNED[picked] || 0) * Math.PI / 180 });
+const isIn = name => name === "harness" || name === "request";
+const stateOf = name => ({ open: isIn(name) ? 1 : 0, far: isIn(name) ? 0 : 1, thin: isIn(name) ? 1 : 0, ask: name === "request" ? 1 : 0, net: name === "group" ? 1 : 0, turn: (TURNED[picked] || 0) * Math.PI / 180 });
 
-/** Glide to a view of any drawing. Between them, parts move on the way, and can turn back at any point. way is -1, 0 or 1: out, within or in. */
-function glide(name, to, time, way = 0) {
-  const from = { ...view }, end = stateOf(name), was = pales;
-  place = name; zoom = 0; hover(false);
+/** Glide to a view of any drawing. Between two of them parts move on the way, and can turn back at any point. */
+function glide(name, to, time) {
+  const from = { ...view }, end = stateOf(name), was = pales, way = name !== place, back = place;
+  place = name; zoom = 0; hover("");
   const want = paleness();
-  if (from.open !== end.open || from.ask !== end.ask) { body.dataset.view = ""; body.classList.remove("zoomed"); }
-  move = { t: 0, way, time: calm.matches ? 0 : time, at: t => {
+  if (from.open !== end.open || from.ask !== end.ask || from.net !== end.net) { body.dataset.view = ""; body.classList.remove("zoomed"); }
+  move = { t: 0, way, back, time: calm.matches ? 0 : time, at: t => {
     const e = ease(t), v = to(), px = t === 1 ? v.px : from.px * (v.px / from.px) ** e, left = t === 1 ? 0 : Math.abs(from.px / v.px - 1) < .02 ? 1 - e : (px - v.px) / (from.px - v.px);
-    Object.assign(view, { px, x: mix(v.x, from.x, left), y: mix(v.y, from.y, left), open: t === 1 ? end.open : mix(from.open, end.open, t), far: mix(end.far, from.far, left), thin: mix(from.thin, end.thin, e), ask: t === 1 ? end.ask : mix(from.ask, end.ask, e), turn: t === 1 ? end.turn : mix(from.turn, end.turn, e) });
+    Object.assign(view, { px, x: mix(v.x, from.x, left), y: mix(v.y, from.y, left), open: t === 1 ? end.open : mix(from.open, end.open, t), far: mix(end.far, from.far, left), thin: mix(from.thin, end.thin, e), ask: t === 1 ? end.ask : mix(from.ask, end.ask, e), net: mix(end.net, from.net, left), turn: t === 1 ? end.turn : mix(from.turn, end.turn, e) });
     shade(was, want, e);
   } };
   dirty = true;
 }
-/** One drawing closer to the goal. Going on waits for the drawing in between; turning back does not. */
-function leg() {
-  const way = Math.sign(VIEWS.indexOf(goal) - VIEWS.indexOf(place));
-  if (!way || (move && move.way === way)) return;
-  const name = VIEWS[VIEWS.indexOf(place) + way], { open, ask } = stateOf(name);
-  mark(0);
-  glide(name, () => fit(name), 2 * Math.max(.5, Math.abs(open - view.open), Math.abs(ask - view.ask) * .8), way);
+/** The next drawing on the way from one to another: one further in if the goal is inside this one, or else one out. */
+function toward(from, to) {
+  for (let name = to; name; name = PARENT[name]) if (PARENT[name] === from) return name;
+  return PARENT[from];
 }
-const HINT = { backend: "Drag or use the arrow keys to move.", harness: "Drag or use the arrow keys to move.", request: "Use the left and right arrow keys to go through the steps. Drag or hold Shift and use the arrow keys to move." };
+/** One drawing closer to the goal. Turning back happens at once; anything else waits for the drawing in between. */
+function leg() {
+  if (goal === place) return;
+  const name = toward(place, goal), end = stateOf(name);
+  if (move?.way && move.back !== name) return;
+  mark(0);
+  glide(name, () => fit(name), 2 * Math.max(.5, Math.abs(end.open - view.open), Math.abs(end.net - view.net), Math.abs(end.ask - view.ask) * .8));
+}
+const HINT = { backend: "Drag or use the arrow keys to move.", harness: "Drag or use the arrow keys to move.", request: "Use the left and right arrow keys to go through the steps. Drag or hold Shift and use the arrow keys to move.", group: "Drag or use the arrow keys to move." };
 function caption() {
   document.title = $(`.${goal} h1`).textContent;
   canvas.setAttribute("aria-label", `${document.title}. Isometric diagram. ${HINT[goal]} Scroll or press plus and minus to zoom.`);
@@ -684,14 +721,15 @@ function step(dt) {
   if (move) {
     move.t = move.time ? Math.min(1, move.t + dt / move.time) : 1;
     move.at(move.t);
-    const near = place === goal && (place === "backend" ? view.open < .2 : place === "harness" ? view.open > .8 && view.ask < .2 : view.ask > .8);
+    const near = place === goal && (place === "backend" ? view.open < .2 && view.net < .2 : place === "group" ? view.net > .8 : place === "harness" ? view.open > .8 && view.ask < .2 : view.ask > .8);
     if (near && body.dataset.view !== place) body.dataset.view = place;
     if (move.t === 1) {
+      const { back } = move;
       move = null;
       if (place !== goal) leg();
       else {
         settle();
-        if (refocus) $({ backend: "#open", harness: "#follow", request: "#next" }[place]).focus({ preventScroll: true });
+        if (refocus) $({ backend: back === "group" ? "#open-group" : "#open", harness: "#follow", request: "#next", group: "#back-group" }[place]).focus({ preventScroll: true });
         refocus = false;
       }
     }
@@ -701,8 +739,10 @@ function step(dt) {
     zoom -= part;
     scaleAt(...anchor, Math.exp(part));
   }
-  const want = over && place === "backend" && !move ? 1 : 0;
-  if (view.lift !== want) { view.lift = calm.matches || Math.abs(view.lift - want) < .01 ? want : mix(view.lift, want, 1 - Math.exp(-16 * dt)); dirty = true; }
+  for (const [name, k] of [["harness", "lift"], ["group", "raise"]]) {
+    const want = over === name && place === "backend" && !move ? 1 : 0;
+    if (view[k] !== want) { view[k] = calm.matches || Math.abs(view[k] - want) < .01 ? want : mix(view[k], want, 1 - Math.exp(-16 * dt)); dirty = true; }
+  }
 }
 
 // ---------------------------------------------------------------- draw
@@ -714,7 +754,7 @@ function resize() {
   return s;
 }
 
-const shown = () => gpu.models.filter(({ m }) => m === models.backend ? view.open < 1 : m === models.harness ? view.open > 0 && view.ask < 1 : view.ask > 0);
+const shown = () => gpu.models.filter(({ m }) => m === models.backend ? view.open < 1 && view.net < 1 : m === models.group ? view.net > 0 : m === models.harness ? view.open > 0 && view.ask < 1 : view.ask > 0);
 const both = (a, b) => [Math.min(a[0], b[0]), Math.max(a[1], b[1])];
 function useModel(q, g) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.place);
@@ -726,7 +766,7 @@ function useModel(q, g) {
 function pose() {
   arrange(view);
   const inner = models.harness.sun.map((s, i) => view.ask > 0 ? both(s, models.request.sun[i]) : s);
-  const [X, Y, Z] = inner.map((s, i) => s.map((v, k) => mix(v, models.backend.sun[i][k], view.far))), [r, u, f] = SUNWARD, pad = mix(models.harness.scale, 1, view.far);
+  const [X, Y, Z] = inner.map((s, i) => s.map((v, k) => mix(v, mix(models.backend.sun[i][k], models.group.sun[i][k], view.net), view.far))), [r, u, f] = SUNWARD, pad = mix(models.harness.scale, mix(1, GROUP_SCALE, view.net), view.far);
   const k = s => [2 / (s[1] - s[0] + pad), -(s[1] + s[0]) / (s[1] - s[0] + pad)], [x, dx] = k(X), [y, dy] = k(Y), [z, dz] = k(Z);
   const S = new Float32Array([r[0] * x, u[0] * y, f[0] * z, 0, r[1] * x, u[1] * y, f[1] * z, 0, r[2] * x, u[2] * y, f[2] * z, 0, dx, dy, dz, 1]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.fb); gl.viewport(0, 0, gpu.N, gpu.N); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -743,7 +783,8 @@ function pose() {
 }
 
 function draw(unitPx) {
-  const W = canvas.width, H = canvas.height, { r, u, f } = ISO, depth = view.open === 1 ? both(models.harness.depth, models.request.depth) : models.backend.depth, pad = view.open === 1 ? 1 : 20;
+  const W = canvas.width, H = canvas.height, { r, u, f } = ISO, still = view.open === 1 || view.net === 1, pad = still ? 1 : 20;
+  const depth = view.open === 1 ? both(models.harness.depth, models.request.depth) : view.net === 1 ? models.group.depth : view.net > 0 ? both(models.backend.depth, models.group.depth) : models.backend.depth;
   const near = depth[0] - pad, far = depth[1] + pad, w = canvas.clientWidth * view.px / 2, h = canvas.clientHeight * view.px / 2;
   const V = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -view.x, -view.y, near, 1]);
   const P = new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (far - near), 0, 0, 0, -1, 1]);
@@ -751,7 +792,7 @@ function draw(unitPx) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpu.shadow);
   const list = shown(), use = q => { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.V, false, V); gl.uniformMatrix4fv(q.u.P, false, P); };
   use(gpu.line);
-  gl.uniform3f(gpu.line.u.eye, -f[0], -f[1], -f[2]); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.unitPx, unitPx); gl.uniform1f(gpu.line.u.weight, models.harness.scale ** view.thin);
+  gl.uniform3f(gpu.line.u.eye, -f[0], -f[1], -f[2]); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.unitPx, unitPx); gl.uniform1f(gpu.line.u.weight, models.harness.scale ** view.thin * GROUP_SCALE ** view.net);
   for (const g of list) { useModel(gpu.line, g); gl.bindVertexArray(g.lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.lines.count); }
   for (const kind of ["solid", "ink"]) {
     use(gpu[kind]);
@@ -759,11 +800,14 @@ function draw(unitPx) {
   }
 }
 
-/** The plus sign stays on the right face of the %harness box, and the numbers stay beside their steps. */
+/** The plus signs stay on the %harness box and the group host's node, and the numbers stay beside their steps. */
 function movePins() {
-  const [lo, hi] = models.backend.lid.box, [x, y] = toPage([hi[0], (lo[1] + hi[1]) / 2 + .7 * view.lift, (lo[2] + hi[2]) / 2]);
-  pin.style.setProperty("--size", clamp(2.5 / view.px, 13, 30) + "px");
-  pin.style.transform = `translate(${x}px, ${y}px)`;
+  const { lid: { box: [lo, hi] }, host: { box: [, deck] } } = models.backend;
+  for (const [el, p] of [[DOORS[0][1], [hi[0], (lo[1] + hi[1]) / 2 + .7 * view.lift, (lo[2] + hi[2]) / 2]], [DOORS[1][1], [deck[0] - 3.6, deck[1] + .5 * view.raise, deck[2] - 3.8]]]) {
+    const [x, y] = toPage(p);
+    el.style.setProperty("--size", clamp(2.5 / view.px, 13, 30) + "px");
+    el.style.transform = `translate(${x}px, ${y}px)`;
+  }
   if (view.ask < .5) return;
   const size = 2.7 * models.request.scale / view.px;                     // as large as in the drawing, within reason
   numbers.classList.toggle("coarse", size < 13); numbers.style.setProperty("--size", clamp(size, 18, 34) + "px");
@@ -783,7 +827,7 @@ function frame(now) {
     return;
   }
   dirty = false;
-  const key = [view.open, view.far, view.lift, view.ask, view.turn, ...(view.ask ? pales : [])].join();
+  const key = [view.open, view.far, view.lift, view.ask, view.turn, view.net, view.raise, ...(view.ask ? pales : [])].join();
   if (key !== posed) { posed = key; pose(); }
   draw(s); movePins();
   // drop the resolution if this computer cannot keep up
@@ -792,13 +836,14 @@ function frame(now) {
 }
 
 // ---------------------------------------------------------------- controls
-/** Whether a point on the page is on the %harness box, or near enough for a finger. A box seen at an angle is where three bands cross. */
-function onBox(x, y, slack) {
-  const [lo, hi] = models.backend.lid.box, c = toPage(middle([lo, hi])), sides = [0, 1, 2].map(k => { const p = middle([lo, hi]); p[k] = hi[k]; const q = toPage(p); return [q[0] - c[0], q[1] - c[1]]; });
+/** Which of the backend's doors a point on the page is on, or near enough for a finger. A box seen at an angle is where three bands cross. */
+const doorAt = (x, y, slack) => place === "backend" && DOORS.find(([, , , box]) => onBox(box(models.backend), x, y, slack))?.[0] || "";
+function onBox([lo, hi], x, y, slack) {
+  const c = toPage(middle([lo, hi])), sides = [0, 1, 2].map(k => { const p = middle([lo, hi]); p[k] = hi[k]; const q = toPage(p); return [q[0] - c[0], q[1] - c[1]]; });
   const area = (a, b) => a[0] * b[1] - a[1] * b[0], at = [x - c[0], y - c[1]];
   return sides.every(a => Math.abs(area(at, a)) <= sides.reduce((s, b) => s + Math.abs(area(b, a)), 0) + slack * Math.hypot(...a));
 }
-function hover(on) { if (over !== on) { over = on; body.classList.toggle("over", on); dirty = true; } }
+function hover(name) { if (over !== name) { over = body.dataset.over = name; body.classList.toggle("over", !!name); dirty = true; } }
 
 const touches = new Map();
 let press = null;
@@ -813,9 +858,9 @@ canvas.addEventListener("pointerdown", e => {
 canvas.addEventListener("pointermove", e => {
   if (!models || move) return;
   const was = touches.get(e.pointerId), now = [e.clientX, e.clientY];
-  if (!was) return hover(e.pointerType === "mouse" && place === "backend" && onBox(...now, 2));
+  if (!was) return hover(e.pointerType === "mouse" ? doorAt(...now, 2) : "");
   if (!press.moved && Math.hypot(now[0] - press.x, now[1] - press.y) < 6) return;
-  press.moved = true; hover(false);
+  press.moved = true; hover("");
   const other = [...touches].find(([id]) => id !== e.pointerId)?.[1];
   touches.set(e.pointerId, now);
   if (other) {
@@ -827,15 +872,19 @@ canvas.addEventListener("pointermove", e => {
 const release = e => {
   if (!touches.delete(e.pointerId)) return;
   body.classList.remove("dragging");
-  if (e.type === "pointerup" && !press.moved && place === "backend" && onBox(e.clientX, e.clientY, e.pointerType === "mouse" ? 2 : 14)) go("harness");
+  const door = e.type === "pointerup" && !press.moved && doorAt(e.clientX, e.clientY, e.pointerType === "mouse" ? 2 : 14);
+  if (door) go(door);
 };
 canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
-canvas.addEventListener("pointerleave", () => hover(false));
+canvas.addEventListener("pointerleave", () => hover(""));
 canvas.addEventListener("wheel", wheel, { passive: false });
-pin.addEventListener("wheel", wheel, { passive: false });
-pin.addEventListener("pointerenter", () => hover(!move));
-pin.addEventListener("pointerleave", () => hover(false));
+for (const [name, pin, button] of DOORS) {
+  pin.addEventListener("wheel", wheel, { passive: false });
+  pin.addEventListener("pointerenter", () => hover(move ? "" : name));
+  pin.addEventListener("pointerleave", () => hover(""));
+  for (const b of [pin, button]) b.addEventListener("click", () => go(name));
+}
 function wheel(e) {
   e.preventDefault();
   if (!models || move) return;
@@ -843,9 +892,7 @@ function wheel(e) {
   anchor = [e.clientX, e.clientY];
   zoom = clamp(zoom + clamp(px, -240, 240) * (e.ctrlKey ? .01 : .0015), -1.5, 1.5);   // a trackpad pinch arrives as Ctrl + scroll
 }
-pin.addEventListener("click", () => go("harness"));
-$("#open").addEventListener("click", () => go("harness"));
-$("#back").addEventListener("click", () => go("backend"));
+for (const id of ["#back", "#back-group"]) $(id).addEventListener("click", () => go("backend"));
 $("#follow").addEventListener("click", () => go("request"));
 $("#up").addEventListener("click", () => go("harness"));
 $("#prev").addEventListener("click", () => walk(-1));
@@ -854,7 +901,7 @@ $(".all", true).forEach(b => b.addEventListener("click", () => { showAll(); b.pr
 addEventListener("popstate", () => go(fromHash(), false));
 addEventListener("keydown", e => {
   if (!models || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === "Escape") return body.classList.contains("zoomed") ? showAll() : go(VIEWS[Math.max(0, VIEWS.indexOf(goal) - 1)]);
+  if (e.key === "Escape") return body.classList.contains("zoomed") ? showAll() : go(PARENT[goal] || goal);
   if (place === "request" && !e.shiftKey && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); return walk(e.key === "ArrowLeft" ? -1 : 1); }
   if (move) return;
   const side = { ArrowLeft: [90, 0], ArrowRight: [-90, 0], ArrowUp: [0, 90], ArrowDown: [0, -90] }[e.key], by = { "+": -.35, "=": -.35, "-": .35, _: .35 }[e.key];
@@ -886,7 +933,7 @@ canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); posed = "
   const fail = text => { $("#message").textContent = text; body.classList.add("failed"); };
   if (!gl) return fail("This page needs WebGL 2, which this browser has turned off or does not support.");
   try {
-    const made = join(...(await Promise.all(["#glb-backend", "#glb-harness", "#glb-request"].map(unpack))).map(readGlb));
+    const made = join(...(await Promise.all(["#glb-backend", "#glb-harness", "#glb-request", "#glb-group"].map(unpack))).map(readGlb));
     for (const [name, list] of Object.entries(LEGEND)) $(`.legend.${name} ul`).innerHTML = list.map(([key, label]) => {
       const [lit, mid, dark] = made[name].tones[made[name].names[key]] || ["#fff", "#f7f7f5", "#efefec"];
       return `<li><svg viewBox="0 0 18 20" stroke="${key ? "#111" : "#b4b4af"}" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M9 1 17 5.5 9 10 1 5.5Z" fill="${lit}"/><path d="M1 5.5 9 10V19L1 14.5Z" fill="${mid}"/><path d="M17 5.5 9 10V19L17 14.5Z" fill="${dark}"/></svg>${label}</li>`;
@@ -896,7 +943,7 @@ canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); posed = "
     body.dataset.view = place = goal = fromHash();
     Object.assign(view, stateOf(place)); shade(paleness(), paleness(), 1); caption();
     measure();
-    $("#message").textContent = ""; $("#open").disabled = false; pin.hidden = false;
+    $("#message").textContent = ""; for (const [, pin, button] of DOORS) { pin.hidden = false; button.disabled = false; }
     requestAnimationFrame(frame);
   } catch (err) {
     fail("The diagram could not be drawn: " + err.message);
