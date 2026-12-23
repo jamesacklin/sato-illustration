@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Sato backend</title>
 <link rel="icon" href="data:,">
-<!-- Source for ../index.html. export_glb.py fills in the fonts and the four models. -->
+<!-- Source for ../index.html. export_glb.py fills in the fonts and the models. -->
 <style>
 @font-face { font-family: "Inter Display"; font-weight: 700; src: url(data:font/woff2;base64,{{font:title}}) format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 400; src: url(data:font/woff2;base64,{{font:text}}) format("woff2"); }
@@ -18,13 +18,13 @@ canvas:focus-visible { outline: 3px solid #f8733f; outline-offset: -3px; }
 .over canvas { cursor: pointer; }
 .dragging canvas { cursor: grabbing; }
 .page { position: fixed; pointer-events: none; transition: opacity .35s, visibility .35s; }
-.intro { left: var(--edge); top: var(--edge); }
+.intro { left: var(--edge); top: var(--edge); z-index: 2; }
 .legend { left: var(--edge); bottom: var(--edge); }
 .source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
-body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, body:not([data-view=post]) .post, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
+body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, body:not([data-view=post]) .post, body:not([data-view=push]) .push, body:not([data-view=alert]) .alert, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
 h1 { font: 700 clamp(34px, 4.4vw, 68px)/1.05 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
-.request h1, .post h1 { max-width: 7.5em; }
-.post h1 { text-wrap: balance; }
+.request h1, .post h1, .alert h1 { max-width: 7.5em; }
+.post h1, .alert h1 { text-wrap: balance; }
 .intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
 h1, .intro p { transition: opacity .25s; }
 .zoomed h1, .zoomed .intro p { opacity: 0; }
@@ -38,7 +38,7 @@ button:focus-visible { outline: 3px solid #f8733f; outline-offset: 3px; }
 .pin { position: fixed; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); padding: 0; border-radius: 50%; background: var(--ink); transition: opacity .2s, visibility .2s, background .15s; }
 .pin::before, .pin::after { content: ""; position: absolute; inset: calc(50% - 1px) 26%; background: #fff; }
 .pin::after { transform: rotate(90deg); }
-[data-over=harness] #pin, [data-over=group] #pin-group { background: #cb5226; }
+[data-over=harness] #pin, [data-over=group] #pin-group, [data-over=push] #pin-push { background: #cb5226; }
 body:not([data-view=backend]) .pin { opacity: 0; visibility: hidden; }
 h2 { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
 ul, ol { list-style: none; padding: 0; }
@@ -73,6 +73,7 @@ ul, ol { list-style: none; padding: 0; }
 @media (min-width: 761px) and (max-aspect-ratio: 8/5) { .legend:not(.over-steps) ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
 @media (max-width: 1200px) and (max-aspect-ratio: 8/5) { .source { display: none; } }
 @media (max-height: 620px) { .legend, .source { display: none; } }
+@media (min-width: 761px) and (max-width: 1250px) { .backend .buttons { max-width: 330px; } }
 @media (min-width: 761px) and (max-height: 620px) { .backend .buttons { max-width: 300px; } }
 @media (max-width: 1199px), (max-height: 779px) { .legend.over-steps { display: none; } }
 @media (max-width: 1099px), (max-height: 620px) {
@@ -93,10 +94,11 @@ ul, ol { list-style: none; padding: 0; }
 <canvas id="view" tabindex="0" role="img" aria-label="Isometric diagram. Drag or use the arrow keys to move. Scroll or press plus and minus to zoom."></canvas>
 <button id="pin" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
 <button id="pin-group" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+<button id="pin-push" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
 <header class="intro page backend">
   <h1>The Sato backend</h1>
   <p>How its nodes, agents and outside services connect</p>
-  <div class="buttons"><button id="open" type="button" disabled>Open %harness</button><button id="open-group" type="button" disabled>Open a group</button><button class="plain all" type="button">Show all</button></div>
+  <div class="buttons"><button id="open" type="button" disabled>Open %harness</button><button id="open-group" type="button" disabled>Open a group</button><button id="open-push" type="button" disabled>Open a notification</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page harness">
   <h1>Inside %harness</h1>
@@ -118,23 +120,39 @@ ul, ol { list-style: none; padding: 0; }
   <p>How a friend's post reaches every member</p>
   <div class="buttons"><button id="up-post" class="plain" type="button">Back to the group</button><button class="plain all" type="button">Show all</button></div>
 </header>
+<header class="intro page push">
+  <h1>Inside a notification</h1>
+  <p>How a message on your node reaches your phone</p>
+  <div class="buttons"><button id="follow-alert" type="button">Follow one message</button><button id="back-push" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
+</header>
+<header class="intro page alert">
+  <h1>One message to your phone</h1>
+  <p>From a friend's laptop to the alert on your screen</p>
+  <div class="buttons"><button id="up-alert" class="plain" type="button">Back to the notification</button><button class="plain all" type="button">Show all</button></div>
+</header>
 <section class="legend page backend"><h2>Color key</h2><ul></ul></section>
 <section class="legend page harness"><h2>Color key</h2><ul></ul></section>
 <section class="legend over-steps page request"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <section class="legend page group"><h2>Color key</h2><ul></ul></section>
 <section class="legend over-steps page post"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
+<section class="legend page push"><h2>Color key</h2><ul></ul></section>
+<section class="legend over-steps page alert"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <div class="numbers request"></div>
 <div class="numbers post"></div>
+<div class="numbers alert"></div>
 <nav class="steps page request" aria-label="Steps"></nav>
 <nav class="steps page post" aria-label="Steps"></nav>
+<nav class="steps page alert" aria-label="Steps"></nav>
 <p id="say" role="status"></p>
 <p class="source page backend">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
 <p class="source page harness">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
 <p class="source page group">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
+<p class="source page push">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
 <p id="message" class="page" role="status">Loading the diagram</p>
 <script type="application/octet-stream" id="glb-backend">{{glb:sato-backend}}</script>
 <script type="application/octet-stream" id="glb-harness">{{glb:sato-harness}}</script>
 <script type="application/octet-stream" id="glb-group">{{glb:sato-group}}</script>
+<script type="application/octet-stream" id="glb-push">{{glb:sato-push}}</script>
 <script>
 "use strict";
 const $ = (q, all) => all ? [...document.querySelectorAll(q)] : document.querySelector(q);
@@ -146,9 +164,12 @@ const LEGEND = {
     ["Toon log", "The session log and saved state"], ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]],
   group: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon white", "Checks and hooks"], ["Toon log", "Posts and their log"],
     ["Toon group", "The group and its updates"], ["Toon node", "Nodes"], ["Toon ames", "Ames, carrying posts"]],
+  push: [["Toon agent", "Agents, run by Gall"], ["Toon vane", "Vanes, part of Arvo"], ["Toon white", "Checks and steps"], ["Toon log", "Events, counts and devices"],
+    ["Toon node", "Nodes"], ["Toon ames", "Ames, between nodes"], ["Toon http", "HTTP and external services"]],
 };
 LEGEND.request = [...LEGEND.harness, ["", "Not used by this request"]];
 LEGEND.post = [...LEGEND.group, ["", "Not used by this post"]];
+LEGEND.alert = [...LEGEND.push, ["", "Not used by this message"]];
 
 // The steps are not in the drawings. Each is a line of text and what it lights up, by the names the parts have in the drawing it is shown on.
 // A solid brings the lettering on it unless it starts with "=". A name that ends in "*" stands for every part whose name starts that way.
@@ -191,7 +212,26 @@ const POST_STAGES = [
     ["Sato gets it too. By default it only answers mentions.", ...at.sato, ...comes("Sato"), "Sato trace agent", "Sato trace agent tail", "Sato %harness-tlon", "Sato %harness", "Loop *"]],
 ];
 const POST_MARKS = [[9.2, 13.2, 18.6], [5.9, 0, 7], [18.2, 5.1, -16.2], [36.9, 5.1, -15.8], [40, 2.6, -12.1], [33.5, 2.6, -1.4], [18.2, 5.1, -5.6], [25.8, 0, 4.9], [-18.2, 9.3, -11.4], [8.6, 12.4, 27.9], [31.4, 8.8, 16.5]];
-const WALKS = Object.fromEntries(Object.entries({ request: REQUEST_STAGES, post: POST_STAGES }).map(([name, stages]) => [name, { stages, steps: stages.flatMap(([stage, ...steps]) => steps.map(([text, ...parts]) => ({ stage, text, parts }))) }]));
+
+// And for one message that ends as an alert on your phone. The push itself holds no text: the app goes back to your node for that.
+const mine = ["=Your node plinth", "T YOUR NODE"], tlon = ["=Push plinth", "T PUSH", "T run by Tlon"], phone = ["=Phone dock", "T YOUR PHONE", "T iPhone or Android"];
+const ACTIVITY = [...mine, "=You %activity", "T %activity"], NOTIFY = [...mine, "=You %notify", "T %notify"], MAKERS = ["Out Apple", "Out Google"];
+const ALERT_STAGES = [
+  ["Message", ["Your friend's node sends you a message over Ames.", "=Friend's node plinth", "T FRIEND'S NODE", "Laptop *", "Friend trace *", "Friend %chat", "Friend AMES*", "Message*", "T %chat-dm-diff", ...mine, "You AMES*"],
+    ["%chat on your node saves it and tells %activity.", ...ACTIVITY, "You AMES*", "You ames to chat*", "You %chat", "You message", "Chat to volume*"]],
+  ["Check", ["get-volume checks that this chat notifies you.", ...ACTIVITY, "Chat to volume*", "Step get-volume", "Volume knob*", "Volume ticks"],
+    ["%activity saves the event and adds to your count.", ...ACTIVITY, "Volume to stream*", "stream", "Stream to count*", "Unread count"],
+    ["can-push checks that your devices can show it.", ...ACTIVITY, "stream", "Stream to push*", ...NOTIFY, "Step can-push", "Push gate *", "Devices to push*", "devices"]],
+  ["Hand off", ["%notify saves the event under an id.", ...NOTIFY, "Step can-push", "Push gate *", "Push to notifications*", "notifications"],
+    ["Tlon's push node gets the id and count, not the text.", ...NOTIFY, "notifications", "Notify to ames*", "You AMES*", "Update*", "T %notify-update", ...tlon, "Push AMES*"],
+    ["It posts them to the push service through Iris.", ...tlon, "Push AMES*", "Push ames in*", "Push %notify", "Bell*", "clients", "Push to iris*", "Push IRIS*", "Post push*", "T id, notify-count", "Out push service"]],
+  ["Push", ["The push service sends it to Apple or Google.", "Out push service", "Bindings", "To Apple*", "To Google*", "T apn.001", "T fcm.001", ...MAKERS],
+    ["The push reaches your phone and wakes the app.", ...MAKERS, "From Apple*", "From Google*", ...phone, "Step receive", "Phone bell*"]],
+  ["Show", ["The app asks your node for the event by its id.", ...phone, "Receive to fetch*", "Step fetch", "Fetch seal*", "Fetch", "Fetch arrow *", "Fetch collar b", "T GET /note/id", "You EYRE*", "Eyre to notify*", ...NOTIFY, "notifications"],
+    ["It writes the title and text, and your phone shows them.", ...phone, "Fetch to render*", "Step render", "Render card*", "Render to screen*", "Phone"]],
+];
+const ALERT_MARKS = [[50.6, 1.8, -38.9], [35.8, 1.8, -24.3], [8.8, 5.1, -22.4], [13.7, 2.6, -20.5], [33.4, 5.1, -12.8], [49.2, 3.6, -10.7], [53, 0, -15.6], [77.4, 1.8, 1.4], [52.5, 0, 19.3], [25.9, 4, 19.6], [15.5, 4, 19.6], [5.1, 4, 19.6]];
+const WALKS = Object.fromEntries(Object.entries({ request: REQUEST_STAGES, post: POST_STAGES, alert: ALERT_STAGES }).map(([name, stages]) => [name, { stages, steps: stages.flatMap(([stage, ...steps]) => steps.map(([text, ...parts]) => ({ stage, text, parts }))) }]));
 
 // ---------------------------------------------------------------- vectors
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -408,7 +448,7 @@ function setup() {
   return g;
 }
 
-// ---------------------------------------------------------------- the four models
+// ---------------------------------------------------------------- the models
 const PITCH = -Math.atan(Math.SQRT1_2), YAW = Math.PI / 4;              // the drawing's true isometric angle; it never changes
 const ISO = (() => {
   const f = [-Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), -Math.cos(YAW) * Math.cos(PITCH)], r = [Math.cos(YAW), 0, -Math.sin(YAW)];
@@ -469,9 +509,9 @@ function prepare(raw, scale, shift) {
   return m;
 }
 
-const GROUP_SCALE = .6;                                          // the size of the group's drawing in the backend's space
-/** Fit the inside of %harness under its box in the backend, set the group around its host's node, and pair up what the drawings share. */
-function join(backend, harness, group) {
+const GROUP_SCALE = .6, PUSH_SCALE = .65;                       // the size of these drawings in the backend's space
+/** Fit the inside of %harness under its box in the backend, set the group around its host's node and the push around yours, and pair up what the drawings share. */
+function join(backend, harness, group, alert) {
   const box = rawBox(backend, "%harness"), tray = rawBox(harness, "%harness");
   const scale = Math.min(...[0, 2].map(k => (box[1][k] - box[0][k]) / (tray[1][k] - tray[0][k]))), a = middle(box), b = middle(tray);
   const outer = prepare(backend, 1, [0, 0, 0]);
@@ -499,12 +539,21 @@ function join(backend, harness, group) {
 
   const host = outer.host = outer.find("Group host plinth"), around = group.pieces.reduce((b, p) => (grow(b, ...p.box), b), emptyBox()), c = middle(host.box), d = middle(around);
   const net = prepare(group, GROUP_SCALE, [c[0] - d[0] * GROUP_SCALE, 0, c[2] - d[2] * GROUP_SCALE]);
-  for (const p of outer.pieces) p.raised = within(p.on.box, host.box);
-  for (const m of [outer, net]) { const { box } = m.find("Friend's node plinth"); for (const p of m.pieces) p.hops = within(p.on.box, box); }   // over the group host, which is in its way
-  pair(outer, net, { "General %channels-server": "Host %channels-server", "Sato %harness": "%harness" });
-  steps(net, WALKS.post.steps, POST_MARKS);
-  return { backend: outer, harness: inner, request: inner, group: net, post: net };
+  const own = middle(outer.find("Your node plinth").box), yours = middle(rawBox(alert, "Your node plinth")), sender = outer.sender = outer.find("Push plinth");
+  const push = prepare(alert, PUSH_SCALE, [own[0] - yours[0] * PUSH_SCALE, 0, own[2] - yours[2] * PUSH_SCALE]);
+  for (const p of outer.pieces) { p.raised = within(p.on.box, host.box); p.nudged = within(p.on.box, sender.box); }
+  const tie = (m, alias, over) => {                                     // over: the node that has to pass above others on its way
+    for (const d of [outer, m]) for (const p of d.pieces) { p.mate = null; p.hops = !!over && within(p.on.box, d.find(over).box); }
+    pair(outer, m, alias);
+    m.ties = outer.pieces.map(({ mate, root, hops }) => ({ mate, root, hops }));
+  };
+  tie(net, { "General %channels-server": "Host %channels-server", "Sato %harness": "%harness" }, "Friend's node plinth");
+  tie(push, {});
+  steps(net, WALKS.post.steps, POST_MARKS); steps(push, WALKS.alert.steps, ALERT_MARKS);
+  return { backend: outer, harness: inner, request: inner, group: net, post: net, push, alert: push };
 }
+/** The group and the push unfold from the backend in the same way, one at a time. The backend's pieces hold their ties to the one that is due. */
+function wear(name) { wing = name; models[name].ties.forEach((t, i) => Object.assign(models.backend.pieces[i], t)); }
 const word = p => p.name.replace(/\.\d+$/, ""), thin = b => b[0].map((v, k) => b[1][k] - v < 1e-3).join();
 /** Pair the parts that keep their shape between two drawings. Those slide; the rest shrink away or grow. alias maps names in b to names in a. */
 function pair(a, b, alias) {
@@ -547,15 +596,15 @@ const rawBox = (raw, name) => raw.pieces.find(p => p.name === name).box;
  * Put every piece where it belongs. open runs from 0, the backend, to 1, the inside of %harness. far runs from 1 to 0 with the camera,
  * so what both drawings share travels in a straight line across the screen. lift raises the box a little under the cursor.
  * turn is the angle of decide's dial.
- * net runs from 0 to 1 as the backend rearranges into a group, and raise lifts the group host's node a little under the cursor.
+ * net runs from 0 to 1 as the backend rearranges into the group or the push. raise and nudge lift the nodes that open them a little under the cursor.
  */
-function arrange({ open, far, lift, turn, net, raise }) {
+function arrange({ open, far, lift, turn, net, raise, nudge }) {
   const { backend: B, harness: H } = models, home = middle(B.lid.box), deck = mixBox(H.deck, B.deck, far);
   const set = (m, i, p, s, o) => { const at = i * 8; for (let k = 0; k < 3; k++) { m.place[at + k] = s[k] * m.scale; m.place[at + 4 + k] = m.shift[k] * s[k] + o[k]; } };
   const about = (c, s, d = [0, 0, 0]) => [[s, s, s], c.map((v, k) => v * (1 - s) + d[k])];
   const gone = [[0, 0, 0], [0, 0, 0]];
-  const up = p => p?.lid ? .7 * lift : p?.raised ? .5 * raise : 0;     // what is under the cursor
-  if (net > 0) return rearrange(B, models.group, net, set, gone, up);
+  const up = p => p?.lid ? .7 * lift : p?.raised ? .5 * raise : p?.nudged ? .5 * nudge : 0;     // what is under the cursor
+  if (net > 0) return rearrange(B, models[wing], net, set, gone, up);
 
   B.pieces.forEach((p, i) => {
     let to = about(home, 1);
@@ -567,7 +616,7 @@ function arrange({ open, far, lift, turn, net, raise }) {
         to = p.twin || k === 0 ? gone : [s.map(v => v * k), o.map((v, j) => v * k + at[j] * (1 - k))];
       } else to = p.on.twin || open > .6 ? gone : about(c, 1 - ramp(.12, .6, open), unit(away).map(v => v * 14 * out));
     }
-    else if (p.raised) to = about(home, 1, [0, up(p), 0]);
+    else if (up(p)) to = about(home, 1, [0, up(p), 0]);
     set(B, i, p, ...to);
   });
   H.pieces.forEach((p, i) => {
@@ -604,12 +653,14 @@ function dial(m, turn) {
 }
 
 // ---------------------------------------------------------------- the view: where its center is on the drawing's plane, and drawing units per pixel
-const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1, turn: 0, net: 0, raise: 0 };
+const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1, turn: 0, net: 0, raise: 0, nudge: 0 };
 window.viewer = view;
-const VIEWS = ["backend", "harness", "request", "group", "post"], PARENT = { harness: "backend", request: "harness", group: "backend", post: "group" };
+const VIEWS = ["backend", "harness", "request", "group", "post", "push", "alert"], PARENT = { harness: "backend", request: "harness", group: "backend", post: "group", push: "backend", alert: "push" };
+const WING = { group: "group", post: "group", push: "push", alert: "push" }, STEPS_IN = { harness: "request", group: "post", push: "alert" };
 // what opens in the backend: the drawing, its plus sign, its button, and the box to press
-const DOORS = [["harness", $("#pin"), $("#open"), B => B.lid.box], ["group", $("#pin-group"), $("#open-group"), B => [B.host.box[0], [B.host.box[1][0], 4.2, B.host.box[1][2]]]]];
-let place = "backend", goal = place, picked = 0, pales = {}, move = null, refocus = false, zoom = 0, anchor = null, over = "", dirty = true, posed = "", last = 0, slow = 0;
+const DOORS = [["harness", $("#pin"), $("#open"), B => B.lid.box], ["group", $("#pin-group"), $("#open-group"), B => [B.host.box[0], [B.host.box[1][0], 4.2, B.host.box[1][2]]]],
+  ["push", $("#pin-push"), $("#open-push"), B => [B.sender.box[0], [B.sender.box[1][0], 4, B.sender.box[1][2]]]]];
+let wing = "group", place = "backend", goal = place, picked = 0, pales = {}, move = null, refocus = false, zoom = 0, anchor = null, over = "", dirty = true, posed = "", last = 0, slow = 0;
 
 const fits = {};
 /** The whole of one drawing, as large as it goes beside or below its title and above its key without touching any text. */
@@ -678,11 +729,12 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const paleness = () => Object.fromEntries(Object.keys(WALKS).map(name => { const m = models[name]; return [name, place !== name ? m.pieces.map(() => 0) : picked ? m.lit[picked - 1] : m.idle]; }));
 function shade(from, to, t) { for (const name in to) { pales[name] = to[name].map((v, i) => mix(from[name][i], v, t)); pales[name].forEach((v, i) => { models[name].place[i * 8 + 3] = v; }); } }
 const isIn = name => name === "harness" || name === "request";
-const stateOf = name => ({ open: isIn(name) ? 1 : 0, far: isIn(name) ? 0 : 1, thin: isIn(name) ? 1 : 0, net: name === "group" || name === "post" ? 1 : 0, turn: (name === "request" && TURNED[picked] || 0) * Math.PI / 180 });
+const stateOf = name => ({ open: isIn(name) ? 1 : 0, far: isIn(name) ? 0 : 1, thin: isIn(name) ? 1 : 0, net: WING[name] ? 1 : 0, turn: (name === "request" && TURNED[picked] || 0) * Math.PI / 180 });
 
 /** Glide to a view of any drawing. Between two of them parts move on the way, and can turn back at any point. */
 function glide(name, to, time) {
   const from = { ...view }, end = stateOf(name), was = { ...pales }, way = name !== place, back = place;
+  if (WING[name] && WING[name] !== wing) wear(WING[name]);
   place = name; zoom = 0; hover("");
   const want = paleness();
   if (way) { body.dataset.view = ""; body.classList.remove("zoomed"); }
@@ -706,8 +758,8 @@ function leg() {
   mark(0);
   glide(name, () => fit(name), 2 * Math.max(.5, Math.abs(end.open - view.open), Math.abs(end.net - view.net)));
 }
-const HINT = { backend: "Drag or use the arrow keys to move.", harness: "Drag or use the arrow keys to move.", request: "Use the left and right arrow keys to go through the steps. Drag or hold Shift and use the arrow keys to move.", group: "Drag or use the arrow keys to move." };
-HINT.post = HINT.request;
+const HINT = { backend: "Drag or use the arrow keys to move.", harness: "Drag or use the arrow keys to move.", request: "Use the left and right arrow keys to go through the steps. Drag or hold Shift and use the arrow keys to move.", group: "Drag or use the arrow keys to move.", push: "Drag or use the arrow keys to move." };
+HINT.post = HINT.alert = HINT.request;
 function caption() {
   document.title = $(`.${goal} h1`).textContent;
   canvas.setAttribute("aria-label", `${document.title}. Isometric diagram. ${HINT[goal]} Scroll or press plus and minus to zoom.`);
@@ -757,7 +809,7 @@ function step(dt) {
       if (place !== goal) leg();
       else {
         settle();
-        if (refocus) $({ backend: back === "group" ? "#open-group" : "#open", harness: "#follow", request: "#next-request", group: "#follow-post", post: "#next-post" }[place]).focus({ preventScroll: true });
+        if (refocus) $({ backend: { group: "#open-group", push: "#open-push" }[back] || "#open", harness: "#follow", group: "#follow-post", push: "#follow-alert" }[place] || "#next-" + place).focus({ preventScroll: true });
         refocus = false;
       }
     }
@@ -767,7 +819,7 @@ function step(dt) {
     zoom -= part;
     scaleAt(...anchor, Math.exp(part));
   }
-  for (const [name, k] of [["harness", "lift"], ["group", "raise"]]) {
+  for (const [name, k] of [["harness", "lift"], ["group", "raise"], ["push", "nudge"]]) {
     const want = over === name && place === "backend" && !move ? 1 : 0;
     if (view[k] !== want) { view[k] = calm.matches || Math.abs(view[k] - want) < .01 ? want : mix(view[k], want, 1 - Math.exp(-16 * dt)); dirty = true; }
   }
@@ -782,7 +834,7 @@ function resize() {
   return s;
 }
 
-const shown = () => gpu.models.filter(({ m }) => m === models.backend ? view.open < 1 && view.net < 1 : m === models.group ? view.net > 0 : view.open > 0);
+const shown = () => gpu.models.filter(({ m }) => m === models.backend ? view.open < 1 && view.net < 1 : m === models.harness ? view.open > 0 : m === models[wing] && view.net > 0);
 const both = (a, b) => [Math.min(a[0], b[0]), Math.max(a[1], b[1])];
 function useModel(q, g) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.place);
@@ -793,7 +845,7 @@ function useModel(q, g) {
 /** Move the pieces and cast their shadows again. Only needed while something moves. */
 function pose() {
   arrange(view);
-  const [X, Y, Z] = models.harness.sun.map((s, i) => s.map((v, k) => mix(v, mix(models.backend.sun[i][k], models.group.sun[i][k], view.net), view.far))), [r, u, f] = SUNWARD, pad = mix(models.harness.scale, mix(1, GROUP_SCALE, view.net), view.far);
+  const [X, Y, Z] = models.harness.sun.map((s, i) => s.map((v, k) => mix(v, mix(models.backend.sun[i][k], models[wing].sun[i][k], view.net), view.far))), [r, u, f] = SUNWARD, pad = mix(models.harness.scale, mix(1, models[wing].scale, view.net), view.far);
   const k = s => [2 / (s[1] - s[0] + pad), -(s[1] + s[0]) / (s[1] - s[0] + pad)], [x, dx] = k(X), [y, dy] = k(Y), [z, dz] = k(Z);
   const S = new Float32Array([r[0] * x, u[0] * y, f[0] * z, 0, r[1] * x, u[1] * y, f[1] * z, 0, r[2] * x, u[2] * y, f[2] * z, 0, dx, dy, dz, 1]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, gpu.fb); gl.viewport(0, 0, gpu.N, gpu.N); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -811,7 +863,7 @@ function pose() {
 
 function draw(unitPx) {
   const W = canvas.width, H = canvas.height, { r, u, f } = ISO, still = view.open === 1 || view.net === 1, pad = still ? 1 : 20;
-  const depth = view.open === 1 ? models.harness.depth : view.net === 1 ? models.group.depth : view.net > 0 ? both(models.backend.depth, models.group.depth) : models.backend.depth;
+  const depth = view.open === 1 ? models.harness.depth : view.net === 1 ? models[wing].depth : view.net > 0 ? both(models.backend.depth, models[wing].depth) : models.backend.depth;
   const near = depth[0] - pad, far = depth[1] + pad, w = canvas.clientWidth * view.px / 2, h = canvas.clientHeight * view.px / 2;
   const V = new Float32Array([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -view.x, -view.y, near, 1]);
   const P = new Float32Array([1 / w, 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, -2 / (far - near), 0, 0, 0, -1, 1]);
@@ -819,7 +871,7 @@ function draw(unitPx) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpu.shadow);
   const list = shown(), use = q => { gl.useProgram(q.p); gl.uniformMatrix4fv(q.u.V, false, V); gl.uniformMatrix4fv(q.u.P, false, P); };
   use(gpu.line);
-  gl.uniform3f(gpu.line.u.eye, -f[0], -f[1], -f[2]); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.unitPx, unitPx); gl.uniform1f(gpu.line.u.weight, models.harness.scale ** view.thin * GROUP_SCALE ** view.net);
+  gl.uniform3f(gpu.line.u.eye, -f[0], -f[1], -f[2]); gl.uniform2f(gpu.line.u.size, W, H); gl.uniform1f(gpu.line.u.unitPx, unitPx); gl.uniform1f(gpu.line.u.weight, models.harness.scale ** view.thin * models[wing].scale ** view.net);
   for (const g of list) { useModel(gpu.line, g); gl.bindVertexArray(g.lines.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.lines.count); }
   for (const kind of ["solid", "ink"]) {
     use(gpu[kind]);
@@ -827,17 +879,17 @@ function draw(unitPx) {
   }
 }
 
-/** The plus signs stay on the %harness box and the group host's node, and the numbers stay beside their steps. */
+/** The plus signs stay on the %harness box and the nodes that open, and the numbers stay beside their steps. */
 function movePins() {
-  const { lid: { box: [lo, hi] }, host: { box: [, deck] } } = models.backend;
-  for (const [el, p] of [[DOORS[0][1], [hi[0], (lo[1] + hi[1]) / 2 + .7 * view.lift, (lo[2] + hi[2]) / 2]], [DOORS[1][1], [deck[0] - 3.6, deck[1] + .5 * view.raise, deck[2] - 3.8]]]) {
+  const { lid: { box: [lo, hi] }, host: { box: [, deck] }, sender: { box: [, near] } } = models.backend;
+  for (const [el, p] of [[DOORS[0][1], [hi[0], (lo[1] + hi[1]) / 2 + .7 * view.lift, (lo[2] + hi[2]) / 2]], [DOORS[1][1], [deck[0] - 3.6, deck[1] + .5 * view.raise, deck[2] - 3.8]], [DOORS[2][1], [near[0] - 1.7, near[1] + .5 * view.nudge, near[2] - 1.5]]]) {
     const [x, y] = toPage(p);
     el.style.setProperty("--size", clamp(2.5 / view.px, 13, 30) + "px");
     el.style.transform = `translate(${x}px, ${y}px)`;
   }
   for (const name in WALKS) {
     const el = $(`.numbers.${name}`), m = models[name], size = 2.7 * m.scale / view.px;      // as large as in the drawing, within reason
-    if ((name === "request" ? view.open : view.net) < .5) continue;
+    if ((name === "request" ? view.open : WING[name] === wing ? view.net : 0) < .5) continue;
     el.classList.toggle("coarse", size < 13); el.style.setProperty("--size", clamp(size, 18, 34) + "px");
     m.marks.forEach((p, i) => { const [x, y] = toPage(p); el.children[i].style.transform = `translate(${x}px, ${y}px)`; });
   }
@@ -856,7 +908,7 @@ function frame(now) {
     return;
   }
   dirty = false;
-  const key = [view.open, view.far, view.lift, view.turn, view.net, view.raise, ...(view.open ? pales.request : view.net ? pales.post : [])].join();
+  const key = [view.open, view.far, view.lift, view.turn, view.net, view.raise, view.nudge, wing, ...(view.open ? pales.request : view.net ? pales[STEPS_IN[wing]] : [])].join();
   if (key !== posed) { posed = key; pose(); }
   draw(s); movePins();
   // drop the resolution if this computer cannot keep up
@@ -921,8 +973,8 @@ function wheel(e) {
   anchor = [e.clientX, e.clientY];
   zoom = clamp(zoom + clamp(px, -240, 240) * (e.ctrlKey ? .01 : .0015), -1.5, 1.5);   // a trackpad pinch arrives as Ctrl + scroll
 }
-for (const id of ["#back", "#back-group"]) $(id).addEventListener("click", () => go("backend"));
-for (const [id, name] of [["#follow", "request"], ["#up", "harness"], ["#follow-post", "post"], ["#up-post", "group"]]) $(id).addEventListener("click", () => go(name));
+for (const id of ["#back", "#back-group", "#back-push"]) $(id).addEventListener("click", () => go("backend"));
+for (const [id, name] of [["#follow", "request"], ["#up", "harness"], ["#follow-post", "post"], ["#up-post", "group"], ["#follow-alert", "alert"], ["#up-alert", "push"]]) $(id).addEventListener("click", () => go(name));
 $(".all", true).forEach(b => b.addEventListener("click", () => { showAll(); b.previousElementSibling.focus({ preventScroll: true }); }));
 addEventListener("popstate", () => go(fromHash(), false));
 addEventListener("keydown", e => {
@@ -965,14 +1017,14 @@ canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); posed = "
   const fail = text => { $("#message").textContent = text; body.classList.add("failed"); };
   if (!gl) return fail("This page needs WebGL 2, which this browser has turned off or does not support.");
   try {
-    const made = join(...(await Promise.all(["#glb-backend", "#glb-harness", "#glb-group"].map(unpack))).map(readGlb));
+    const made = join(...(await Promise.all(["#glb-backend", "#glb-harness", "#glb-group", "#glb-push"].map(unpack))).map(readGlb));
     for (const [name, list] of Object.entries(LEGEND)) $(`.legend.${name} ul`).innerHTML = list.map(([key, label]) => {
       const [lit, mid, dark] = made[name].tones[made[name].names[key]] || ["#fff", "#f7f7f5", "#efefec"];
       return `<li><svg viewBox="0 0 18 20" stroke="${key ? "#111" : "#b4b4af"}" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M9 1 17 5.5 9 10 1 5.5Z" fill="${lit}"/><path d="M1 5.5 9 10V19L1 14.5Z" fill="${mid}"/><path d="M17 5.5 9 10V19L17 14.5Z" fill="${dark}"/></svg>${label}</li>`;
     }).join("");
     await document.fonts.ready;
     models = made; gpu = setup();
-    body.dataset.view = place = goal = fromHash();
+    body.dataset.view = place = goal = fromHash(); wear(WING[place] || wing);
     Object.assign(view, stateOf(place)); { const pale = paleness(); shade(pale, pale, 1); } caption();
     measure();
     $("#message").textContent = ""; for (const [, pin, button] of DOORS) { pin.hidden = false; button.disabled = false; }
