@@ -18,21 +18,32 @@ canvas:focus-visible { outline: 3px solid #f8733f; outline-offset: -3px; }
 .over canvas { cursor: pointer; }
 .dragging canvas { cursor: grabbing; }
 .page { position: fixed; pointer-events: none; transition: opacity .35s, visibility .35s; }
-.intro { left: var(--edge); top: var(--edge); z-index: 2; }
+.intro { left: var(--edge); top: var(--edge); }
+.places { position: fixed; z-index: 3; top: var(--edge); right: var(--edge); display: flex; background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; }
+.places a { flex: auto; padding: 13px 16px; font: 600 15px/1 Inter, sans-serif; text-align: center; text-decoration: none; white-space: nowrap; color: var(--ink); transition: background .15s, color .15s; }
+.places a + a { border-left: 1.5px solid var(--ink); }
+.places a:first-child { border-radius: 6px 0 0 6px; }
+.places a:last-child { border-radius: 0 6px 6px 0; }
+.places a[aria-current] { background: var(--ink); color: #fff; }
+.places a[aria-current=page] { cursor: default; }
+.places a:focus-visible { position: relative; outline: 3px solid #f8733f; outline-offset: 3px; }
+@media (hover: hover) { .places a:not([aria-current=page]):hover { background: #cb5226; color: #fff; } }
+[data-over=harness] #to-harness, [data-over=group] #to-group, [data-over=push] #to-push { background: #cb5226; color: #fff; }
+.dock { right: var(--edge); bottom: var(--edge); z-index: 2; display: flex; gap: 8px; }
 .legend { left: var(--edge); bottom: var(--edge); }
-.source { right: var(--edge); bottom: var(--edge); color: var(--quiet); font-size: 13px; }
-body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, body:not([data-view=post]) .post, body:not([data-view=push]) .push, body:not([data-view=alert]) .alert, .zoomed .legend, .zoomed .source { opacity: 0; visibility: hidden; }
+.source { margin-top: 14px; color: var(--quiet); font-size: 13px; }
+body:not([data-view=backend]) .backend, body:not([data-view=harness]) .harness, body:not([data-view=request]) .request, body:not([data-view=group]) .group, body:not([data-view=post]) .post, body:not([data-view=push]) .push, body:not([data-view=alert]) .alert, .zoomed .legend { opacity: 0; visibility: hidden; }
 h1 { font: 700 clamp(34px, 4.4vw, 68px)/1.05 "Inter Display", Inter, sans-serif; letter-spacing: -.02em; }
 .request h1, .post h1, .alert h1 { max-width: 7.5em; }
 .post h1, .alert h1 { text-wrap: balance; }
-.intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin: 14px 0 22px; max-width: 15em; }
+.intro p { font-size: clamp(16px, 1.5vw, 22px); line-height: 1.4; margin-top: 14px; max-width: 15em; }
 h1, .intro p { transition: opacity .25s; }
 .zoomed h1, .zoomed .intro p { opacity: 0; }
-.buttons { display: flex; flex-wrap: wrap; gap: 10px; transition: transform .35s; }
-.zoomed .buttons { transform: translateY(var(--rise)); }
-button { pointer-events: auto; font: 600 16px/1 Inter, sans-serif; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); border-radius: 8px; padding: 13px 20px; cursor: pointer; white-space: nowrap; }
+button { pointer-events: auto; font: 600 16px/1 Inter, sans-serif; color: #fff; background: var(--ink); border: 1.5px solid var(--ink); border-radius: 8px; padding: 12px 18px; cursor: pointer; white-space: nowrap; }
+button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 button:hover, button.plain { background: #fff; color: var(--ink); }
 button.plain:hover { background: var(--ink); color: #fff; }
+.follow { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10.5px 16px 10.5px 18px; }
 body:not(.zoomed) .all { display: none; }
 button:focus-visible { outline: 3px solid #f8733f; outline-offset: 3px; }
 .pin { position: fixed; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); padding: 0; border-radius: 50%; background: var(--ink); transition: opacity .2s, visibility .2s, background .15s; }
@@ -45,8 +56,7 @@ ul, ol { list-style: none; padding: 0; }
 .legend li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.75; }
 .legend svg { width: 17px; height: 19px; flex: none; }
 .legend.over-steps { bottom: calc(var(--panel, 0px) + 20px); }
-.legend .source { position: static; margin-top: 14px; }
-.steps { left: 0; right: 0; bottom: 0; display: flex; padding: 18px var(--edge) 20px; background: #fff; border-top: 1.5px solid var(--ink); pointer-events: auto; }
+.steps { left: 0; right: 0; bottom: 0; display: flex; padding: 20px var(--edge) 20px; background: #fff; border-top: 1.5px solid var(--ink); pointer-events: auto; }
 .stages { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 300px)); gap: 18px; }
 .steps h2 { margin-bottom: 4px; }
 .step { display: grid; grid-template-columns: 24px 1fr; gap: 9px; width: 100%; padding: 5px 0; border: 0; background: none; color: inherit; font: 400 15px/1.4 Inter, sans-serif; text-align: left; white-space: normal; }
@@ -57,7 +67,11 @@ ul, ol { list-style: none; padding: 0; }
 .picked .step:not([aria-current]) b { background: #fff; color: var(--quiet); box-shadow: inset 0 0 0 1.5px #b4b4af; }
 .walk { position: absolute; right: var(--edge); bottom: 20px; display: flex; gap: 8px; }
 .walk button { width: 44px; height: 44px; padding: 0; display: grid; place-content: center; }
-.walk svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.steps > .all { position: absolute; top: -17px; right: calc(var(--edge) + 47px); height: 34px; padding: 0 14px; font-size: 14px; }
+.close { position: absolute; top: -22px; right: calc(var(--edge) - 5px); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, var(--ink) 16px, #fff 16.7px 18.5px, transparent 19.2px); }
+.close:hover { background: radial-gradient(circle, #cb5226 16px, #fff 16.7px 18.5px, transparent 19.2px); }
+.close::before, .close::after { content: ""; position: absolute; inset: 21px 14px; background: #fff; transform: rotate(45deg); }
+.close::after { transform: rotate(-45deg); }
 .walk [aria-disabled=true] { background: #fff; color: #b4b4af; border-color: #b4b4af; cursor: default; }
 .number { position: fixed; left: 0; top: 0; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); padding: 0; border: 0; box-shadow: 0 0 0 2px #fff; font-size: calc(var(--size) * .52); transition: opacity .3s, visibility .3s, background .15s, color .15s; }
 .number.ten { font-size: calc(var(--size) * .46); letter-spacing: -.02em; }
@@ -68,19 +82,42 @@ ul, ol { list-style: none; padding: 0; }
 .coarse .number:not([aria-current]) { opacity: 0; visibility: hidden; }
 #say { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #message { inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; }
-#message:empty, .failed button, .failed .legend, .failed .steps { display: none; }
-@media (max-width: 760px) { .source { display: none; } }
-@media (min-width: 761px) and (max-aspect-ratio: 8/5) { .legend:not(.over-steps) ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; } }
+#message:empty, .failed button, .failed .places, .failed .legend, .failed .steps { display: none; }
+@media (max-width: 760px) {
+  .source { display: none; }
+  .places { left: var(--edge); }
+  .places a { padding: 13px 6px; font-size: 14px; }
+  .intro { top: calc(var(--edge) + 62px); }
+}
+@media (max-width: 760px) and (min-height: 621px) {
+  .dock { left: var(--edge); justify-content: flex-end; }
+  .follow { flex: 1; }
+  .legend:not(.backend) { bottom: calc(var(--edge) + 62px); }
+}
+@media (min-width: 761px) and (max-aspect-ratio: 8/5) {
+  .legend:not(.over-steps) { display: grid; grid-template-columns: auto auto; column-gap: 44px; align-items: end; }
+  .legend:not(.over-steps) h2 { grid-column: span 2; }
+  .legend:not(.over-steps) ul { display: grid; grid-template-columns: repeat(3, auto); column-gap: 28px; }
+}
+@media (min-width: 761px) and (max-width: 1000px) and (max-aspect-ratio: 8/5) { .legend:not(.over-steps) ul { grid-template-columns: auto auto; } }
 @media (max-width: 1200px) and (max-aspect-ratio: 8/5) { .source { display: none; } }
-@media (max-height: 620px) { .legend, .source { display: none; } }
-@media (min-width: 761px) and (max-width: 1250px) { .backend .buttons { max-width: 330px; } }
-@media (min-width: 761px) and (max-height: 620px) { .backend .buttons { max-width: 300px; } }
+@media (max-height: 620px) {
+  .legend { display: none; }
+  .places { top: 12px; }
+  .places a { padding: 12px 11px; font-size: 14px; }
+}
 @media (max-width: 1199px), (max-height: 779px) { .legend.over-steps { display: none; } }
 @media (max-width: 1099px), (max-height: 620px) {
   .steps { gap: 14px; padding: 14px var(--edge) 14px 0; align-items: center; }
   .stages { display: flex; overflow-x: auto; scrollbar-width: none; padding-left: var(--edge); scroll-padding: 0 var(--edge); }
   .stages > li { flex: 0 0 232px; }
   .walk { position: static; }
+}
+@media (max-width: 760px) and (min-height: 701px) {
+  .steps { display: grid; grid-template-columns: 1fr auto; padding: 22px 0 14px; }
+  .stages { grid-column: span 2; padding-right: var(--edge); }
+  .steps > .all { position: static; justify-self: start; height: 44px; margin-left: var(--edge); font-size: 15px; }
+  .walk { grid-column: 2; padding-right: var(--edge); }
 }
 @media (max-height: 620px) {
   .stages > li { flex: none; }
@@ -95,47 +132,41 @@ ul, ol { list-style: none; padding: 0; }
 <button id="pin" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
 <button id="pin-group" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
 <button id="pin-push" class="pin" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+<nav class="places" aria-label="Diagrams"><a id="to-backend" href="#backend">Backend</a><a id="to-harness" href="#harness">%harness</a><a id="to-group" href="#group">Group</a><a id="to-push" href="#push">Notification</a></nav>
 <header class="intro page backend">
   <h1>The Sato backend</h1>
   <p>How its nodes, agents and outside services connect</p>
-  <div class="buttons"><button id="open" type="button" disabled>Open %harness</button><button id="open-group" type="button" disabled>Open a group</button><button id="open-push" type="button" disabled>Open a notification</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page harness">
   <h1>Inside %harness</h1>
   <p>How Sato's agent gets from an input to a reply</p>
-  <div class="buttons"><button id="follow" type="button">Follow one request</button><button id="back" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page request">
   <h1>One request, end to end</h1>
   <p>A message to Sato that takes two inferences and a tool call</p>
-  <div class="buttons"><button id="up" class="plain" type="button">Back to %harness</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page group">
   <h1>Inside a group</h1>
   <p>How members pass posts to each other through its hosts</p>
-  <div class="buttons"><button id="follow-post" type="button">Follow one post</button><button id="back-group" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page post">
   <h1>One post in a group</h1>
   <p>How a friend's post reaches every member</p>
-  <div class="buttons"><button id="up-post" class="plain" type="button">Back to the group</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page push">
   <h1>Inside a notification</h1>
   <p>How a message on your node reaches your phone</p>
-  <div class="buttons"><button id="follow-alert" type="button">Follow one message</button><button id="back-push" class="plain" type="button" aria-label="Back to the backend">Back</button><button class="plain all" type="button">Show all</button></div>
 </header>
 <header class="intro page alert">
   <h1>One message to your phone</h1>
   <p>From a friend's laptop to the alert on your screen</p>
-  <div class="buttons"><button id="up-alert" class="plain" type="button">Back to the notification</button><button class="plain all" type="button">Show all</button></div>
 </header>
-<section class="legend page backend"><h2>Color key</h2><ul></ul></section>
-<section class="legend page harness"><h2>Color key</h2><ul></ul></section>
+<section class="legend page backend"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>5922c5d822, December 2026</p></section>
+<section class="legend page harness"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <section class="legend over-steps page request"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
-<section class="legend page group"><h2>Color key</h2><ul></ul></section>
+<section class="legend page group"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <section class="legend over-steps page post"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
-<section class="legend page push"><h2>Color key</h2><ul></ul></section>
+<section class="legend page push"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <section class="legend over-steps page alert"><h2>Color key</h2><ul></ul><p class="source">Drawn from tloncorp/tlon-apps<br>427221ec7c, December 2026</p></section>
 <div class="numbers request"></div>
 <div class="numbers post"></div>
@@ -143,11 +174,11 @@ ul, ol { list-style: none; padding: 0; }
 <nav class="steps page request" aria-label="Steps"></nav>
 <nav class="steps page post" aria-label="Steps"></nav>
 <nav class="steps page alert" aria-label="Steps"></nav>
+<div class="dock page backend"><button class="plain all" type="button">Show all</button></div>
+<div class="dock page harness"><button class="plain all" type="button">Show all</button><button id="follow" class="follow" type="button">Follow one request<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div>
+<div class="dock page group"><button class="plain all" type="button">Show all</button><button id="follow-post" class="follow" type="button">Follow one post<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div>
+<div class="dock page push"><button class="plain all" type="button">Show all</button><button id="follow-alert" class="follow" type="button">Follow one message<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"/></svg></button></div>
 <p id="say" role="status"></p>
-<p class="source page backend">Drawn from tloncorp/tlon-apps 5922c5d822, December 2026</p>
-<p class="source page harness">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
-<p class="source page group">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
-<p class="source page push">Drawn from tloncorp/tlon-apps 427221ec7c, December 2026</p>
 <p id="message" class="page" role="status">Loading the diagram</p>
 <script type="application/octet-stream" id="glb-backend">{{glb:sato-backend}}</script>
 <script type="application/octet-stream" id="glb-harness">{{glb:sato-harness}}</script>
@@ -657,27 +688,24 @@ const view = { x: 0, y: 0, px: 1, open: 0, far: 1, thin: 0, lift: 0, fine: 1, tu
 window.viewer = view;
 const VIEWS = ["backend", "harness", "request", "group", "post", "push", "alert"], PARENT = { harness: "backend", request: "harness", group: "backend", post: "group", push: "backend", alert: "push" };
 const WING = { group: "group", post: "group", push: "push", alert: "push" }, STEPS_IN = { harness: "request", group: "post", push: "alert" };
-// what opens in the backend: the drawing, its plus sign, its button, and the box to press
-const DOORS = [["harness", $("#pin"), $("#open"), B => B.lid.box], ["group", $("#pin-group"), $("#open-group"), B => [B.host.box[0], [B.host.box[1][0], 4.2, B.host.box[1][2]]]],
-  ["push", $("#pin-push"), $("#open-push"), B => [B.sender.box[0], [B.sender.box[1][0], 4, B.sender.box[1][2]]]]];
+const FOLLOW = { harness: $("#follow"), group: $("#follow-post"), push: $("#follow-alert") }, places = $(".places");
+// what opens in the backend: the drawing, its plus sign, and the box to press
+const DOORS = [["harness", $("#pin"), B => B.lid.box], ["group", $("#pin-group"), B => [B.host.box[0], [B.host.box[1][0], 4.2, B.host.box[1][2]]]],
+  ["push", $("#pin-push"), B => [B.sender.box[0], [B.sender.box[1][0], 4, B.sender.box[1][2]]]]];
 let wing = "group", place = "backend", goal = place, picked = 0, pales = {}, move = null, refocus = false, zoom = 0, anchor = null, over = "", dirty = true, posed = "", last = 0, slow = 0;
 
 const fits = {};
-/** The whole of one drawing, as large as it goes beside or below its title and above its key without touching any text. */
+/** The whole of one drawing, as large as it goes beside or below its title and above its key without touching any text or buttons. */
 function fit(name) {
   if (fits[name]) return fits[name];
-  const W = canvas.clientWidth, H = canvas.clientHeight, { x, y } = models[name].frame, w = x[1] - x[0], h = y[1] - y[0], tall = W < 761 || W < H, square = W / H <= 1.6;
+  const W = canvas.clientWidth, H = canvas.clientHeight, { x, y } = models[name].frame, w = x[1] - x[0], h = y[1] - y[0], tall = W < H || W < 761 && H > 620, square = W / H <= 1.6;
   const m = Math.min(W, H) * .045, box = $(`.intro.${name}`), key = $(`.legend.${name}`), top = tall ? box.offsetTop + box.offsetHeight + 12 : m;
   const bottom = WALKS[name] ? $(`.steps.${name}`).offsetHeight + 14 : (tall || square) && key.offsetHeight ? H - key.offsetTop + 12 : m, left = tall || square ? m : W * .1;
   const roomy = Math.max(H - top - bottom, H * .3), wide = W - left - m, first = Math.max(w / wide, h / roomy);
-  const text = [...box.querySelectorAll("h1, p"), key, $(`.source.${name}`)].filter(el => el?.offsetHeight).map(el => {
+  const text = [...box.children, ...key.children, places, FOLLOW[name], $(`.steps.${name} .close`)].filter(el => el?.offsetHeight).map(el => {
     const range = document.createRange(); range.selectNodeContents(el);
-    const b = range.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom];
+    const b = (el.matches("h1, h2, p") ? range : el).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom];
   });
-  for (const b of box.querySelectorAll("button:not(.all)")) {
-    let x = 0, y = 0; for (let el = b; el; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop; }      // where it rests, even while it is moved up
-    text.push([x, y, x + b.offsetWidth, y + b.offsetHeight]);
-  }
   const at = (px, i, j) => {
     const cx = tall ? W / 2 : W - m - w / px / 2 - (wide - w / px) * i, cy = top + roomy / 2 + (roomy - h / px) * j;
     return { x: (x[0] + x[1]) / 2 + (W / 2 - cx) * px, y: (y[0] + y[1]) / 2 + (cy - H / 2) * px, px };
@@ -686,7 +714,7 @@ function fit(name) {
     const X = W / 2 + (a - v.x) / v.px, Y = H / 2 - (b - v.y) / v.px;
     return text.every(t => X < t[0] - 16 || X > t[2] + 16 || Y < t[1] - 16 || Y > t[3] + 16);
   });
-  for (let px = first; px < first * 1.6; px *= 1.02) for (const i of [0, .25, .5]) for (const j of [0, -.25, .25, -.5, .5]) {
+  for (let px = first; px < first * 2.4; px *= 1.02) for (const i of [0, .125, .25, .375, .5]) for (const j of [0, -.125, .125, -.25, .25, -.375, .375, -.5, .5]) {
     const v = at(px, i, j);
     if (clear(v)) return fits[name] = v;
   }
@@ -704,13 +732,13 @@ function settle() {
   body.classList.toggle("zoomed", picked > 0 || view.px < fit(place).px * .97);
   dirty = true;
 }
-/** The view that frames what a step lights up, between the buttons and the list of steps. */
+/** The view that frames what a step lights up, between the bar and the list of steps. */
 function aim(step) {
   const R = models[place], x = [Infinity, -Infinity], y = [Infinity, -Infinity], W = canvas.clientWidth, m = Math.max(24, W * .04);
   const take = (p, pad) => [[x, ISO.r], [y, ISO.u]].forEach(([s, a]) => { const d = dot(a, p); s[0] = Math.min(s[0], d - pad); s[1] = Math.max(s[1], d + pad); });
   take(R.marks[step - 1], 2 * R.scale);
   R.pieces.forEach((p, i) => { if (!R.lit[step - 1][i] && !p.lines) for (let k = 0; k < 8; k++) take([0, 1, 2].map(j => p.box[k >> j & 1][j]), 0); });
-  const intro = $(`.intro.${place}`), top = intro.offsetTop + intro.querySelector("button").offsetHeight + 16, bottom = canvas.clientHeight - $(`.steps.${place}`).offsetHeight - 24;
+  const top = places.offsetTop + places.offsetHeight + 16, bottom = canvas.clientHeight - $(`.steps.${place}`).offsetHeight - 24;
   const px = Math.max((x[1] - x[0]) / (W - 2 * m), (y[1] - y[0]) / Math.max(bottom - top, 80), fit(place).px / 3.2);
   return within({ px, x: (x[0] + x[1]) / 2, y: (y[0] + y[1]) / 2 + ((top + bottom) / 2 - canvas.clientHeight / 2) * px });
 }
@@ -750,18 +778,22 @@ function toward(from, to) {
   for (let name = to; name; name = PARENT[name]) if (PARENT[name] === from) return name;
   return PARENT[from];
 }
-/** One drawing closer to the goal. Turning back happens at once; anything else waits for the drawing in between. */
+/** One drawing closer to the goal, quicker if it is only on the way. Turning back happens at once; anything else waits for the drawing in between. */
 function leg() {
   if (goal === place) return;
   const name = toward(place, goal), end = stateOf(name);
   if (move?.way && move.back !== name) return;
   mark(0);
-  glide(name, () => fit(name), 2 * Math.max(.5, Math.abs(end.open - view.open), Math.abs(end.net - view.net)));
+  glide(name, () => fit(name), (name === goal ? 2 : 1.1) * Math.max(.5, Math.abs(end.open - view.open), Math.abs(end.net - view.net)));
 }
 const HINT = { backend: "Drag or use the arrow keys to move.", harness: "Drag or use the arrow keys to move.", request: "Use the left and right arrow keys to go through the steps. Drag or hold Shift and use the arrow keys to move.", group: "Drag or use the arrow keys to move.", push: "Drag or use the arrow keys to move." };
 HINT.post = HINT.alert = HINT.request;
 function caption() {
   document.title = $(`.${goal} h1`).textContent;
+  for (const a of places.children) {                                      // its steps belong to the same drawing
+    const name = a.hash.slice(1);
+    if (name === goal) a.setAttribute("aria-current", "page"); else if (STEPS_IN[name] === goal) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  }
   canvas.setAttribute("aria-label", `${document.title}. Isometric diagram. ${HINT[goal]} Scroll or press plus and minus to zoom.`);
 }
 function go(name, record = true) {
@@ -809,7 +841,7 @@ function step(dt) {
       if (place !== goal) leg();
       else {
         settle();
-        if (refocus) $({ backend: { group: "#open-group", push: "#open-push" }[back] || "#open", harness: "#follow", group: "#follow-post", push: "#follow-alert" }[place] || "#next-" + place).focus({ preventScroll: true });
+        if (refocus) (WALKS[place] ? $("#next-" + place) : WALKS[back] && FOLLOW[place] || $("#to-" + place)).focus({ preventScroll: true });
         refocus = false;
       }
     }
@@ -918,7 +950,7 @@ function frame(now) {
 
 // ---------------------------------------------------------------- controls
 /** Which of the backend's doors a point on the page is on, or near enough for a finger. A box seen at an angle is where three bands cross. */
-const doorAt = (x, y, slack) => place === "backend" && DOORS.find(([, , , box]) => onBox(box(models.backend), x, y, slack))?.[0] || "";
+const doorAt = (x, y, slack) => place === "backend" && DOORS.find(([, , box]) => onBox(box(models.backend), x, y, slack))?.[0] || "";
 function onBox([lo, hi], x, y, slack) {
   const c = toPage(middle([lo, hi])), sides = [0, 1, 2].map(k => { const p = middle([lo, hi]); p[k] = hi[k]; const q = toPage(p); return [q[0] - c[0], q[1] - c[1]]; });
   const area = (a, b) => a[0] * b[1] - a[1] * b[0], at = [x - c[0], y - c[1]];
@@ -960,11 +992,13 @@ canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
 canvas.addEventListener("pointerleave", () => hover(""));
 canvas.addEventListener("wheel", wheel, { passive: false });
-for (const [name, pin, button] of DOORS) {
+for (const [name, pin] of DOORS) {
   pin.addEventListener("wheel", wheel, { passive: false });
-  pin.addEventListener("pointerenter", () => hover(move ? "" : name));
-  pin.addEventListener("pointerleave", () => hover(""));
-  for (const b of [pin, button]) b.addEventListener("click", () => go(name));
+  for (const el of [pin, $("#to-" + name)]) {                            // pointing at a name lifts its part, and the other way around
+    el.addEventListener("pointerenter", e => hover(move || place !== "backend" || e.pointerType !== "mouse" ? "" : name));
+    el.addEventListener("pointerleave", () => hover(""));
+  }
+  pin.addEventListener("click", () => go(name));
 }
 function wheel(e) {
   e.preventDefault();
@@ -973,9 +1007,11 @@ function wheel(e) {
   anchor = [e.clientX, e.clientY];
   zoom = clamp(zoom + clamp(px, -240, 240) * (e.ctrlKey ? .01 : .0015), -1.5, 1.5);   // a trackpad pinch arrives as Ctrl + scroll
 }
-for (const id of ["#back", "#back-group", "#back-push"]) $(id).addEventListener("click", () => go("backend"));
-for (const [id, name] of [["#follow", "request"], ["#up", "harness"], ["#follow-post", "post"], ["#up-post", "group"], ["#follow-alert", "alert"], ["#up-alert", "push"]]) $(id).addEventListener("click", () => go(name));
-$(".all", true).forEach(b => b.addEventListener("click", () => { showAll(); b.previousElementSibling.focus({ preventScroll: true }); }));
+for (const a of places.children) a.addEventListener("click", e => {
+  if (!models || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;           // an ordinary link until the drawings are there
+  e.preventDefault(); go(a.hash.slice(1));
+});
+for (const name in FOLLOW) FOLLOW[name].addEventListener("click", () => go(STEPS_IN[name]));
 addEventListener("popstate", () => go(fromHash(), false));
 addEventListener("keydown", e => {
   if (!models || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -989,7 +1025,6 @@ addEventListener("keydown", e => {
 });
 function measure() {
   for (const name in fits) delete fits[name];
-  for (const b of $(".buttons", true)) b.style.setProperty("--rise", -b.offsetTop + "px");
   for (const name in WALKS) $(`.legend.${name}`).style.setProperty("--panel", $(`.steps.${name}`).offsetHeight + "px");
   if (models && !move) { if (picked || !body.classList.contains("zoomed")) Object.assign(view, whole()); settle(); }
 }
@@ -997,9 +1032,9 @@ const arrow = (id, label, d) => `<button id="${id}" type="button" aria-label="${
 for (const [name, { stages, steps }] of Object.entries(WALKS)) {
   const numbers = $(`.numbers.${name}`); let n = 0;
   $(`.steps.${name}`).innerHTML = `<ol class="stages">${stages.map(([stage, ...list]) => `<li><h2>${stage}</h2><ol>${list.map(([text]) => `<li><button class="step" type="button" data-step="${++n}"><b>${n}</b><span>${text}</span></button></li>`).join("")}</ol></li>`).join("")}</ol>
-    <div class="walk">${arrow("prev-" + name, "Previous step", "M16 10H4M9 5l-5 5 5 5")}${arrow("next-" + name, "Next step", "M4 10h12M11 5l5 5-5 5")}</div>`;
+    <button class="plain all" type="button">Show all</button><div class="walk">${arrow("prev-" + name, "Previous step", "M16 10H4M9 5l-5 5 5 5")}${arrow("next-" + name, "Next step", "M4 10h12M11 5l5 5-5 5")}</div><button id="close-${name}" class="close" type="button" aria-label="Close the steps"></button>`;
   numbers.innerHTML = steps.map((_, i) => `<button class="number${i > 8 ? " ten" : ""}" type="button" tabindex="-1" aria-hidden="true" data-step="${i + 1}">${i + 1}</button>`).join("");
-  $(`#prev-${name}`).addEventListener("click", () => walk(-1)); $(`#next-${name}`).addEventListener("click", () => walk(1));
+  $(`#prev-${name}`).addEventListener("click", () => walk(-1)); $(`#next-${name}`).addEventListener("click", () => walk(1)); $(`#close-${name}`).addEventListener("click", () => go(PARENT[name]));
   for (const b of $(`.${name} [data-step]`, true)) {
     const twins = $(`.${name} [data-step="${b.dataset.step}"]`, true), hot = on => twins.forEach(t => t.classList.toggle("hot", on));
     b.addEventListener("click", () => pick(+b.dataset.step));
@@ -1007,6 +1042,7 @@ for (const [name, { stages, steps }] of Object.entries(WALKS)) {
     if (b.parentNode === numbers) b.addEventListener("wheel", wheel, { passive: false });
   }
 }
+$(".all", true).forEach(b => b.addEventListener("click", () => { showAll(); (WALKS[place] ? $("#next-" + place) : FOLLOW[place] || canvas).focus({ preventScroll: true }); }));
 mark(0);
 addEventListener("resize", measure);
 canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); gpu = null; });
@@ -1027,7 +1063,7 @@ canvas.addEventListener("webglcontextrestored", () => { gpu = setup(); posed = "
     body.dataset.view = place = goal = fromHash(); wear(WING[place] || wing);
     Object.assign(view, stateOf(place)); { const pale = paleness(); shade(pale, pale, 1); } caption();
     measure();
-    $("#message").textContent = ""; for (const [, pin, button] of DOORS) { pin.hidden = false; button.disabled = false; }
+    $("#message").textContent = ""; for (const [, pin] of DOORS) pin.hidden = false;
     requestAnimationFrame(frame);
   } catch (err) {
     fail("The diagram could not be drawn: " + err.message);

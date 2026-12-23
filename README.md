@@ -15,12 +15,14 @@ An isometric illustration of the Sato backend, as Blender scenes and as a WebGL 
 
 | Control | What it does |
 |---|---|
-| Click `%harness`, the group host's node or the push node | Open it |
+| The bar at the top: **Backend**, **%harness**, **Group**, **Notification** | Go to that drawing from any other |
+| Click `%harness`, the group host's node or the push node in the backend | Open it |
 | **Follow one request**, inside `%harness` | Show the request's twelve steps |
 | **Follow one post**, inside a group | Show the post's eleven steps |
 | **Follow one message**, inside a notification | Show the message's twelve steps |
 | Click a step or its number, the arrow buttons, or the left and right arrow keys | Go to a step |
-| Esc, the browser's Back button, or **Back** | Go back one drawing |
+| The round × on the list of steps | Close the steps |
+| Esc | Go back one drawing |
 | Drag or arrow keys (with Shift, in the views with steps) | Move the drawing |
 | Scroll, pinch, or + and - | Zoom |
 | Esc, 0 or **Show all**, when zoomed in or at a step | Show the whole drawing again |
